@@ -69,6 +69,36 @@ def _enrichment(identity: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _alias_fallback(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    # a search by alias may not match the Scorecard name: look up the canonical names
+    rows: list[dict[str, Any]] = []
+
+    for candidate in candidates[:3]:
+        name = candidate.get("name")
+
+        if isinstance(name, str):
+            rows.extend(row for row in _search_scorecard(name) if same_institution(row, candidate))
+
+    return rows
+
+
+def _enrich_rows(
+    rows: list[dict[str, Any]],
+    candidates: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    results = {}
+
+    for row in rows:
+        matches = [item for item in candidates if same_institution(row, item)]
+
+        if len(matches) == 1:
+            row = {**row, **_enrichment(matches[0])}
+
+        results[row["id"]] = row
+
+    return list(results.values())[:20]
+
+
 def search_institutions(query: str) -> list[dict[str, Any]]:
     rows = _search_scorecard(query)
 
@@ -78,32 +108,10 @@ def search_institutions(query: str) -> list[dict[str, Any]]:
         # in case of enrichment outage: search is available, verification isn't
         return rows
 
-    # searching with an alias might not match the Scorecard name
     if not rows:
-        for candidate in candidates[:3]:
-            name = candidate.get("name")
+        rows = _alias_fallback(candidates)
 
-            if not isinstance(name, str):
-                continue
-
-            for row in _search_scorecard(name):
-                if same_institution(row, candidate):
-                    rows.append(row)
-
-    results = {}
-
-    for row in rows:
-        matches = [item for item in candidates if same_institution(row, item)]
-
-        if len(matches) == 1:
-            row = {
-                **row,
-                **_enrichment(matches[0]),
-            }
-
-        results[row["id"]] = row
-
-    return list(results.values())[:20]
+    return _enrich_rows(rows, candidates)
 
 
 def get_institution(scorecard_id: int) -> dict[str, Any]:

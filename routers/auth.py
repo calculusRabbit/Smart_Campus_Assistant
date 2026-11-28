@@ -8,19 +8,20 @@ from auth_models import DeactivateRequest, LoginRequest, SignupRequest
 from database import get_connection
 from services.auth_service import AuthService
 from services.captcha_service import check_captcha, create_captcha
+from services.rate_limit import limit_captcha, limit_login, limit_signup
 
 router = APIRouter(tags=["authentication"])
 service = AuthService()
 
 
-@router.post("/signup", status_code=201)
+@router.post("/signup", status_code=201, dependencies=[Depends(limit_signup)])
 def signup(request: SignupRequest, response: Response) -> dict[str, Any]:
     check_captcha(request.captcha, "signup")
     response.headers["Cache-Control"] = "no-store"
     return service.signup(request)
 
 
-@router.post("/login")
+@router.post("/login", dependencies=[Depends(limit_login)])
 def login(request: LoginRequest, response: Response) -> dict[str, Any]:
     response.headers["Cache-Control"] = "no-store"
     return service.login(request)
@@ -91,7 +92,7 @@ def delete_me(
     )
 
 
-@router.get("/captcha/{action}")
+@router.get("/captcha/{action}", dependencies=[Depends(limit_captcha)])
 def captcha(action: str, response: Response) -> dict[str, Any]:
     if action not in {"signup", "deactivate"}:
         raise HTTPException(400, "Unknown CAPTCHA action")
@@ -105,16 +106,13 @@ class AdminLoginRequest(BaseModel):
     password: SecretStr = Field(max_length=128)
 
 
-@router.post("/admin/login")
+@router.post("/admin/login", dependencies=[Depends(limit_login)])
 def admin_login(request: AdminLoginRequest, response: Response) -> dict[str, str]:
     with get_connection() as conn:
         user = conn.execute(
             """
-            SELECT username, hashed_password
-            FROM Users
-            WHERE username = %s
-              AND account_type = 'admin'
-              AND deleted_timestamp IS NULL
+            SELECT username, hashed_password FROM Users
+            WHERE username = %s AND account_type = 'admin' AND deleted_timestamp IS NULL
             """,
             (request.username,),
         ).fetchone()
@@ -123,7 +121,7 @@ def admin_login(request: AdminLoginRequest, response: Response) -> dict[str, str
         valid = verify_password(request.password.get_secret_value(), stored_hash)
 
         if not valid or user is None:
-            raise HTTPException(401, "Incorrect administrator credentials")
+            raise HTTPException(401, "Incorrect admin credentials")
 
         token = create_session(conn, user["username"])
 

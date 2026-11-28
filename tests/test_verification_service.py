@@ -51,8 +51,6 @@ class RoleTests(unittest.TestCase):
             self.assertFalse(service.staff_affiliation(roles))
 
 
-
-
 class StudidTests(unittest.TestCase):
     def test_parse_normalizes_roles(self):
         parsed = service._parse_studid_session(

@@ -26,6 +26,7 @@ from services.verification_service import (
     cancel_studid,
     complete_otp,
     complete_studid,
+    flag_state,
     otp_status,
     require_manual,
     school_for,
@@ -96,13 +97,7 @@ def verification_status(
             (user["student_id"], school["school_id"]),
         ).fetchone()
 
-        flag = conn.execute(
-            """
-            SELECT email, reasons FROM Verification_flags
-            WHERE student_id = %s AND school_id = %s
-            """,
-            (user["student_id"], school["school_id"]),
-        ).fetchone()
+        flag = flag_state(conn, user["student_id"], school["school_id"])
 
     response.headers["Cache-Control"] = "no-store"
 

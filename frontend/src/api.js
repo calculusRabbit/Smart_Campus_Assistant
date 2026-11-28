@@ -64,13 +64,9 @@ export async function apiFetch(path, options = {}) {
     const error = new Error(message);
     error.status = response.status;
 
-    const retryAfter = Number(
-      response.headers.get("Retry-After"),
-    );
+    const retryAfter = Number(response.headers.get("Retry-After"));
 
-    error.retryAfter = Number.isFinite(retryAfter)
-      ? retryAfter
-      : 0;
+    error.retryAfter = Number.isFinite(retryAfter) ? retryAfter : 0;
 
     throw error;
   }

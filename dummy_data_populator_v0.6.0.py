@@ -1,6 +1,6 @@
 # requires: psycopg, pwdlib[argon2]
-# populates existing postgres DB according to sca_database_v0.4.1.sql with dummy data
-    # does NOT populate tables for: authentication data, scraped data
+# populates existing postgres DB with dummy data
+    # does NOT populate tables for: authentication and verification data, scraped data
 
 # run command: python <this_script_name> <DSN> --reset
     #DSN format: postgresql://[user[:password]@][netloc][:port][/dbname][?param1=value1&...]

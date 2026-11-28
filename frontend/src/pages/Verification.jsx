@@ -15,6 +15,7 @@ export default function Verification({ goTo }) {
   const [helpAt, setHelpAt] = useState(0);
   const [ssoRetryAt, setSsoRetryAt] = useState(0);
   const [flaggedEmail, setFlaggedEmail] = useState("");
+  const [manualOnly, setManualOnly] = useState(false);
   const [flaggedReasons, setFlaggedReasons] = useState([]);
   const [now, setNow] = useState(Date.now());
 
@@ -62,6 +63,7 @@ export default function Verification({ goTo }) {
         } else if (data.flag) {
           setFlaggedEmail(data.flag.email);
           setFlaggedReasons(data.flag.reasons || []);
+          setManualOnly(Boolean(data.flag.manual_only));
           setStep("flagged");
         }
 
@@ -123,7 +125,9 @@ export default function Verification({ goTo }) {
 
   // SSO is rate limited per server, not per user: wait, don't send them elsewhere.
   function handleSsoBusy(err) {
-    setSsoRetryAt(Date.now() + (err.retryAfter > 0 ? err.retryAfter : 60) * 1000);
+    setSsoRetryAt(
+      Date.now() + (err.retryAfter > 0 ? err.retryAfter : 60) * 1000,
+    );
     setMessage("");
   }
 
@@ -135,6 +139,7 @@ export default function Verification({ goTo }) {
     if (result.flagged) {
       setFlaggedEmail(result.email || "");
       setFlaggedReasons(result.reasons || []);
+      setManualOnly(Boolean(result.manual_only));
       setStep("flagged");
     } else if (result.email_required) {
       if (result.email) setEmail(result.email);
@@ -239,6 +244,7 @@ export default function Verification({ goTo }) {
 
   function useDifferentEmail() {
     setEmail("");
+    setManualOnly(false);
     switchToOtp();
   }
 
@@ -367,9 +373,11 @@ export default function Verification({ goTo }) {
 
       {ssoWait > 0 && (
         <p role="status">
-          Institutional sign-in is busy right now. Please try SSO again in
-          about {ssoWait} seconds.
-          {studidId ? " Your sign-in is saved; you don't need to start over." : ""}
+          Institutional sign-in is busy right now. Please try SSO again in about{" "}
+          {ssoWait} seconds.
+          {studidId
+            ? " Your sign-in is saved; you don't need to start over."
+            : ""}
         </p>
       )}
     </>
@@ -414,20 +422,28 @@ export default function Verification({ goTo }) {
 
       {step === "flagged" && (
         <section>
-          <h2>One more step to confirm you&apos;re a student</h2>
+          <h2>
+            {manualOnly
+              ? "Manual verification needed"
+              : "One more step to confirm you're a student"}
+          </h2>
 
           <p>
             {flaggedEmail || "This address"} may belong to staff or faculty
             {flaggedReasons.length > 0 ? ` (${flaggedReasons.join(", ")})` : ""}
-            , so a code alone isn&apos;t enough. Sign in with your institution
-            to confirm your student status. This is the fastest option.
+            .{" "}
+            {manualOnly
+              ? "Your institution's sign-in didn't confirm student status, so a code can't verify this address."
+              : "A code alone isn't enough. Sign in with your institution to confirm your student status. This is the fastest option."}
           </p>
 
-          {ssoControls}
+          {!manualOnly && ssoControls}
 
           <div>
             <button type="button" onClick={requestManual} disabled={busy}>
-              I can&apos;t use SSO — verify manually instead
+              {manualOnly
+                ? "Verify manually"
+                : "I can't use SSO - verify manually instead"}
             </button>
           </div>
 
@@ -496,9 +512,7 @@ export default function Verification({ goTo }) {
               disabled={busy || resendWait > 0}
               style={{ opacity: busy || resendWait > 0 ? 0.5 : 1 }}
             >
-              {resendWait > 0
-                ? `Resend code in ${resendWait}s`
-                : "Resend code"}
+              {resendWait > 0 ? `Resend code in ${resendWait}s` : "Resend code"}
             </button>
           </div>
 
@@ -529,12 +543,7 @@ export default function Verification({ goTo }) {
           </p>
 
           <form onSubmit={upload}>
-            <input
-              type="file"
-              name="file"
-              accept="application/pdf"
-              required
-            />
+            <input type="file" name="file" accept="application/pdf" required />
 
             <button type="submit" disabled={busy}>
               Submit document

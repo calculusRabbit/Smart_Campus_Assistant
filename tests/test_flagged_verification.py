@@ -113,7 +113,6 @@ class StaffFormatTests(unittest.TestCase):
             "jane-doe@example.edu",
             "jane.q.doe@example.edu",
             "jane.doe+tag@example.edu",
-            "jsmith@example.edu",
             "payroll@example.edu",
             "dr.smith@example.edu",
             "prof.lee@example.edu",
@@ -159,7 +158,7 @@ def connection(row=None):
 
 
 class FlaggedOtpTests(unittest.TestCase):
-    def start(self, email, roles=frozenset()):
+    def start(self, email, roles=None):
         manager, conn = connection()
 
         with (
@@ -168,7 +167,7 @@ class FlaggedOtpTests(unittest.TestCase):
             patch.object(service, "_lock_account"),
             patch.object(service, "school_for", return_value=SCHOOL),
             patch.object(service, "_pending_manual", return_value=False),
-            patch.object(service, "_sso_roles", return_value=set(roles)),
+            patch.object(service, "_sso_roles", return_value=roles),
             patch.object(service, "send_email") as send,
         ):
             return service.start_otp(USER, email), conn, send
@@ -204,32 +203,59 @@ class FlaggedOtpTests(unittest.TestCase):
 
         with (
             patch.object(service, "_pending_manual", return_value=False),
-            patch.object(service, "_sso_roles", return_value=set(roles)),
+            patch.object(service, "_sso_roles", return_value=roles),
         ):
             return service._complete_verified_otp(conn, 1, email, SCHOOL), conn
 
-    def test_flagged_code_without_student_sso_is_not_approved(self):
-        result, conn = self.complete("jane.doe@example.edu", set())
+    def test_flagged_code_without_any_sso_is_not_approved(self):
+        result, conn = self.complete("jane.doe@example.edu", None)
 
         self.assertTrue(result["flagged"])
+        self.assertNotIn("manual_only", result)
         self.assertNotIn("approved", result)
         self.assertFalse(
             any("account_status = 'open'" in c.args[0] for c in conn.execute.call_args_list)
         )
 
-    def test_flagged_code_with_student_sso_is_approved(self):
-        result, _ = self.complete("jane.doe@example.edu", {"student"})
-        self.assertTrue(result["approved"])
+    def test_flagged_code_after_sso_without_student_is_manual_only(self):
+        result, conn = self.complete("jane.doe@example.edu", {"member"})
 
-    def test_unflagged_code_is_approved(self):
-        result, _ = self.complete("js1234@example.edu", set())
-        self.assertTrue(result["approved"])
+        self.assertTrue(result["manual_only"])
+        self.assertNotIn("approved", result)
+        self.assertFalse(
+            any("account_status = 'open'" in c.args[0] for c in conn.execute.call_args_list)
+        )
+
+    def test_unflagged_code_is_approved_with_or_without_student_sso(self):
+        for roles in (None, set(), {"member"}, {"student"}):
+            result, _ = self.complete("js1234@example.edu", roles)
+            self.assertTrue(result["approved"])
 
     def test_staff_sso_beats_a_correct_code(self):
         with patch.object(service, "require_manual", return_value={"manual_required": True}):
             result, _ = self.complete("js1234@example.edu", {"staff"})
 
         self.assertTrue(result["manual_required"])
+
+    def test_flagged_address_after_sso_without_student_is_manual_only(self):
+        for roles in (set(), {"member"}):
+            result, conn, send = self.start("jane.doe@example.edu", roles)
+
+            self.assertTrue(result["flagged"])
+            self.assertTrue(result["manual_only"])
+            self.assertFalse(result["sent"])
+            send.assert_not_called()
+
+            sql = " ".join(call.args[0] for call in conn.execute.call_args_list)
+            self.assertNotIn("Enrollment_otps", sql)
+            self.assertNotIn("INSERT INTO Authentications", sql)
+
+    def test_unflagged_address_is_not_restricted_by_sso_without_student(self):
+        for roles in (set(), {"member"}):
+            result, _, send = self.start("js1234@example.edu", roles)
+
+            self.assertTrue(result["sent"])
+            send.assert_called_once()
 
 
 class FlaggedSsoTests(unittest.TestCase):
@@ -251,16 +277,25 @@ class FlaggedSsoTests(unittest.TestCase):
         self.assertEqual(result["email"], FLAG["email"])
         manual.assert_not_called()
 
-    def test_no_student_affiliation_goes_to_manual(self):
+    def test_no_student_affiliation_is_manual_only_for_a_flagged_email(self):
         for roles in ([], ["member"]):
             result, manual = self.apply(roles, flag=FLAG)
 
-            self.assertTrue(result["manual_required"])
-            manual.assert_called_once()
+            self.assertTrue(result["manual_only"])
+            self.assertNotIn("email_required", result)
+            manual.assert_not_called()
 
-    def test_unmatched_institution_goes_to_manual(self):
-        result, _ = self.apply(["student"], matched=False, flag=FLAG)
+    def test_unmatched_institution_is_manual_only_for_a_flagged_email(self):
+        result, manual = self.apply(["student"], matched=False, flag=FLAG)
+
+        self.assertTrue(result["manual_only"])
+        manual.assert_not_called()
+
+    def test_staff_affiliation_still_creates_a_manual_review(self):
+        result, manual = self.apply(["staff"], flag=FLAG)
+
         self.assertTrue(result["manual_required"])
+        manual.assert_called_once()
 
     def test_unflagged_user_without_student_role_still_gets_otp(self):
         result, manual = self.apply([], flag=None)
@@ -327,6 +362,44 @@ class StudidRateLimitTests(unittest.TestCase):
 
         self.assertEqual([window.reserve(), window.reserve()], [0, 0])
         self.assertGreater(window.reserve(), 0)
+
+
+class AccountGuardTests(unittest.TestCase):
+    def manual(self, account):
+        conn = MagicMock()
+        conn.execute.return_value.fetchone.side_effect = [account, None]
+
+        return service.require_manual(conn, 1, "reason")
+
+    def test_open_account_cannot_request_manual_review(self):
+        with self.assertRaises(HTTPException) as caught:
+            self.manual({"account_status": "open", "account_denied": 0})
+
+        self.assertEqual(caught.exception.status_code, 409)
+
+    def test_too_many_denials_blocks_manual_review(self):
+        with self.assertRaises(HTTPException) as caught:
+            self.manual({"account_status": "denied", "account_denied": 3})
+
+        self.assertEqual(caught.exception.status_code, 403)
+
+    def test_pending_or_denied_once_can_request_manual_review(self):
+        for account in (
+            {"account_status": "pending", "account_denied": 0},
+            {"account_status": "denied", "account_denied": 2},
+        ):
+            self.assertTrue(self.manual(account)["manual_required"])
+
+    def test_send_limit_returns_an_int(self):
+        now = service.datetime.now(service.UTC)
+        old = {
+            "locked_until": None,
+            "last_sent": now - service.timedelta(minutes=5),
+            "failures": 2,
+        }
+
+        self.assertEqual(service._check_send_limits(old, now), 2)
+        self.assertIs(type(service._check_send_limits(old, now)), int)
 
 
 if __name__ == "__main__":

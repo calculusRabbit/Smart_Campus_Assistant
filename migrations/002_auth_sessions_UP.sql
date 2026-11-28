@@ -13,8 +13,8 @@ CREATE TABLE IF NOT EXISTS Auth_sessions (
 CREATE INDEX idx_auth_sessions_username ON Auth_sessions(username);
 
 -- fails if existing rows contain collisions (intended)
--- email is case-insensitive
+-- email and username are case-insensitive
 CREATE UNIQUE INDEX uq_students_email ON Students(lower(email));
-
+CREATE UNIQUE INDEX uq_users_username ON Users(lower(username));
 
 COMMIT;

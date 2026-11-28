@@ -1,6 +1,9 @@
+from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
+from psycopg import Connection
 from psycopg.errors import UniqueViolation
 
 from auth import (
@@ -14,6 +17,20 @@ from auth import (
 from auth_models import LoginRequest, SignupRequest
 from database import get_connection
 from services.institution_service import get_institution
+from services.rate_limit import LOGIN_FAILURES
+
+# account deletioon restoration (user myust log in within 30 days)
+RESTORE_WINDOW = timedelta(days=30)
+
+LOGIN_QUERY = """
+    SELECT u.username, u.hashed_password, u.deleted_timestamp, u.self_deactivated, 
+        s.student_id, s.first_name, s.last_names, s.account_status
+    FROM Users AS u
+    JOIN Students AS s ON s.username = u.username
+    WHERE lower(s.email) = %s AND u.account_type = 'student'
+"""
+
+LOGIN_QUERY_FOR_UPDATE = LOGIN_QUERY + "FOR UPDATE OF u, s\n"
 
 
 class AuthService:
@@ -110,52 +127,46 @@ class AuthService:
         return {"message": "account created, student verification is required"}
 
     def login(self, request: LoginRequest) -> dict:
+        email = str(request.email).lower()
+        wait = LOGIN_FAILURES.wait_for(email)
+
+        if wait:
+            raise HTTPException(
+                status_code=429,
+                detail="Too many failed attempts. Try again later.",
+                headers={"Retry-After": str(wait)},
+            )
+
+        # Check the password before taking any row lock: argon2 is slow, and a
+        # flood of wrong passwords must not hold this account's lock.
         with get_connection() as conn:
-            user = conn.execute(
-                """
-                SELECT
-                    u.username, u.hashed_password, u.deleted_timestamp,
-                    u.self_deactivated, s.student_id, s.first_name, s.last_names, s.account_status
-                FROM Users AS u
-                JOIN Students AS s ON s.username = u.username
-                WHERE lower(s.email) = lower(%s) AND u.account_type = 'student'
-                FOR UPDATE OF u, s
-                """,
-                (str(request.email),),
-            ).fetchone()
+            found = conn.execute(LOGIN_QUERY, (email,)).fetchone()
 
-            stored_hash = user["hashed_password"] if user else DUMMY_HASH
-            valid = verify_password(request.password.get_secret_value(), stored_hash)
+        valid = verify_password(
+            request.password.get_secret_value(),
+            found["hashed_password"] if found else DUMMY_HASH,
+        )
 
-            if not valid or user is None:
+        if not valid or found is None:
+            LOGIN_FAILURES.hit(email)
+            raise HTTPException(
+                status_code=401,
+                detail="incorrect email or password",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+        with get_connection() as conn:
+            # re-read under the lock: the account may have changed meanwhile
+            user = conn.execute(LOGIN_QUERY_FOR_UPDATE, (email,)).fetchone()
+
+            if user is None or user["hashed_password"] != found["hashed_password"]:
                 raise HTTPException(
                     status_code=401,
                     detail="incorrect email or password",
                     headers={"WWW-Authenticate": "Bearer"},
                 )
 
-            if user["deleted_timestamp"] is not None:
-                if not user["self_deactivated"]:
-                    raise HTTPException(
-                        status_code=403,
-                        detail="This account cannot be restored through login",
-                    )
-
-                conn.execute(
-                    """
-                    UPDATE Users
-                    SET deleted_timestamp = NULL, self_deactivated = FALSE
-                    WHERE username = %s
-                    """,
-                    (user["username"],),
-                )
-                conn.execute(
-                    """
-                    UPDATE Students SET deleted_timestamp = NULL
-                    WHERE student_id = %s
-                    """,
-                    (user["student_id"],),
-                )
+            self._restore_if_deactivated(conn, user)
 
             if user["account_status"] == "closed":
                 raise HTTPException(
@@ -172,6 +183,38 @@ class AuthService:
             "expires_in": ACCESS_TOKEN_MINUTES * 60,
             "user": public_user(user),
         }
+
+    @staticmethod
+    def _restore_if_deactivated(conn: Connection[dict[str, Any]], user: dict[str, Any]) -> None:
+        deleted_at = user["deleted_timestamp"]
+
+        if deleted_at is None:
+            return
+
+        if not user["self_deactivated"]:
+            raise HTTPException(
+                status_code=403,
+                detail="This account cannot be restored through login",
+            )
+
+        if datetime.now(UTC) - deleted_at > RESTORE_WINDOW:
+            raise HTTPException(
+                status_code=403,
+                detail="This account was deleted more than 30 days ago and can't be restored",
+            )
+
+        conn.execute(
+            """
+            UPDATE Users
+            SET deleted_timestamp = NULL, self_deactivated = FALSE
+            WHERE username = %s
+            """,
+            (user["username"],),
+        )
+        conn.execute(
+            "UPDATE Students SET deleted_timestamp = NULL WHERE student_id = %s",
+            (user["student_id"],),
+        )
 
     def logout(self, session_id: UUID, username: str) -> None:
         # revoke login without affecting user's other sessions, if any

@@ -28,6 +28,9 @@ from services.rate_limit import SlidingWindow
 # TODO: after deployment, change to application HTTPS URL (preferably dynamic page)
 STUDID_RETURN_URL = "https://studid.io/"
 
+# denied manual auth reviews allowed before the student needs to contact admins
+MAX_MANUAL_DENIALS = 3
+
 
 # keywords that mark an email address as possibly staff or faculty
 STAFF_LABELS = set(
@@ -120,15 +123,28 @@ def require_manual(
     reason: str,
 ) -> dict[str, Any]:
     # serialise creation of pending reviews for this account
-    conn.execute(
+    account = conn.execute(
         """
-        SELECT u.username FROM Users u
+        SELECT s.account_status, s.account_denied FROM Users u
         JOIN Students s USING (username)
         WHERE s.student_id = %s
         FOR UPDATE OF u
         """,
         (student_id,),
-    )
+    ).fetchone()
+
+    if account is None:
+        raise HTTPException(404, "Student not found")
+
+    if account["account_status"] == "open":
+        raise HTTPException(409, "This account is already verified")
+
+    if account["account_denied"] >= MAX_MANUAL_DENIALS:
+        raise HTTPException(
+            403,
+            "Manual verification is no longer available for this account. "
+            "Please contact application support.",
+        )
 
     existing = conn.execute(
         """
@@ -188,7 +204,7 @@ def send_email(email: str, code: str) -> None:
                             "Name": "Smart Campus Assistant",
                         },
                         "To": [{"Email": email}],
-                        "Subject": f"{code} — Your enrollment verification code",
+                        "Subject": f"{code} - Your enrollment verification code",
                         "TextPart": (
                             f"Your code is {code}. It expires in five minutes. Do not share it."
                         ),
@@ -217,6 +233,8 @@ def send_email(email: str, code: str) -> None:
 def _lock_account(
     conn: Connection[dict[str, Any]],
     user: dict[str, Any],
+    *,
+    allow_verified: bool = False,
 ) -> None:
     account = conn.execute(
         """
@@ -236,6 +254,10 @@ def _lock_account(
             403,
             "This account cannot complete automatic verification",
         )
+
+    # a verified student can't re-run verification (since it might set to pending)
+    if account["account_status"] == "open" and not allow_verified:
+        raise HTTPException(409, "This account is already verified")
 
 
 def _pending_manual(
@@ -289,12 +311,12 @@ def otp_status(
     }
 
 
-
 def _sso_roles(
     conn: Connection[dict[str, Any]],
     student_id: int,
     school_id: int,
-) -> set[str]:
+) -> set[str] | None:
+    # returns roles from an unexpired SSO result, or None when SSO hasn't been completed
     row = conn.execute(
         """
         SELECT affiliations FROM Student_sso_evidence
@@ -303,7 +325,7 @@ def _sso_roles(
         (student_id, school_id),
     ).fetchone()
 
-    return set(row["affiliations"]) if row else set()
+    return set(row["affiliations"]) if row else None
 
 
 def _flag_for(
@@ -353,6 +375,68 @@ def _flag_email(
         ),
     }
 
+
+MANUAL_ONLY_MESSAGE = (
+    "Your institution's sign-in didn't confirm student status for this address, "
+    "so a code alone can't verify it. Please use manual verification, "
+    "or try a different .edu email address."
+)
+
+
+def _manual_only_result(email: str, reasons: list[str]) -> dict[str, Any]:
+    # server-side rule, mirrored by the UI: no code sent to this email
+    return {
+        "sent": False,
+        "flagged": True,
+        "manual_only": True,
+        "email": email,
+        "reasons": reasons,
+        "manual_available": True,
+        "message": MANUAL_ONLY_MESSAGE,
+    }
+
+
+def _flag_gate(
+    conn: Connection[dict[str, Any]],
+    student_id: int,
+    school_id: int,
+    email: str,
+    reasons: list[str],
+    roles: set[str] | None,
+) -> dict[str, Any] | None:
+    # flagged email address, None means the address is cleared by SSO
+    if roles is not None and "student" in roles:
+        return None
+
+    result = _flag_email(conn, student_id, school_id, email, reasons)
+
+    if roles is None:
+        # SSO not completed yet: prompt for it (manual verification stil available)
+        return result
+
+    # SSO completed without student affiliation: restrict to manual verification
+    return _manual_only_result(email, reasons)
+
+
+def flag_state(
+    conn: Connection[dict[str, Any]],
+    student_id: int,
+    school_id: int,
+) -> dict[str, Any] | None:
+    flag = _flag_for(conn, student_id, school_id)
+
+    if flag is None:
+        return None
+
+    roles = _sso_roles(conn, student_id, school_id)
+
+    return {
+        "email": flag["email"],
+        "reasons": list(flag["reasons"]),
+        "manual_only": roles is not None and "student" not in roles,
+    }
+
+
 def _check_send_limits(
     old: dict[str, Any] | None,
     now: datetime,
@@ -389,7 +473,8 @@ def _check_send_limits(
     if locked_until and locked_until <= now:
         return 0
 
-    return old["failures"]
+    return int(old["failures"])
+
 
 def _school_identity(
     user: dict[str, Any],
@@ -426,8 +511,18 @@ def start_otp(
 
         reasons = staff_reasons(email)
 
-        if reasons and "student" not in _sso_roles(conn, student_id, school["school_id"]):
-            return _flag_email(conn, student_id, school["school_id"], email, reasons)
+        if reasons:
+            blocked = _flag_gate(
+                conn,
+                student_id,
+                school["school_id"],
+                email,
+                reasons,
+                _sso_roles(conn, student_id, school["school_id"]),
+            )
+
+            if blocked:
+                return blocked
 
         # an unflagged address (or one cleared by SSO) ends any earlier flag
         conn.execute(
@@ -521,6 +616,7 @@ def start_otp(
         "message": "Code sent. It expires in five minutes.",
     }
 
+
 def _complete_verified_otp(
     conn: Connection[dict[str, Any]],
     student_id: int,
@@ -538,7 +634,8 @@ def _complete_verified_otp(
     if _pending_manual(conn, student_id):
         return _manual_result()
 
-    roles = _sso_roles(conn, student_id, school["school_id"])
+    sso_roles = _sso_roles(conn, student_id, school["school_id"])
+    roles = sso_roles or set()
 
     if staff_affiliation(roles):
         return require_manual(
@@ -549,9 +646,13 @@ def _complete_verified_otp(
 
     reasons = staff_reasons(email)
 
-    # flagged address: OTP isn't enough, a student affiliation from institution SSO is required
-    if reasons and "student" not in roles:
-        return _flag_email(conn, student_id, school["school_id"], email, reasons)
+    # flagged address: just OTP isn't enough, SSO student affiliation needed
+    # unflagged addresses not restricted by what SSO did or didn't return
+    if reasons:
+        blocked = _flag_gate(conn, student_id, school["school_id"], email, reasons, sso_roles)
+
+        if blocked:
+            return blocked
 
     conn.execute(
         """
@@ -596,6 +697,7 @@ def _complete_verified_otp(
         "approved": True,
         "message": "Email verification complete",
     }
+
 
 def _check_otp_attempt(
     conn: Connection[dict[str, Any]],
@@ -667,7 +769,7 @@ def _check_otp_attempt(
 
     # recheck institution domains when consuming OTP (resolved before the lock)
     email = require_institution_email(row["email"], identity)
-    
+
     return (
         _complete_verified_otp(
             conn,
@@ -733,7 +835,7 @@ def complete_otp(
 
 def cancel_otp(user: dict[str, Any]) -> dict[str, bool]:
     with get_connection() as conn:
-        _lock_account(conn, user)
+        _lock_account(conn, user, allow_verified=True)
 
         conn.execute(
             """
@@ -818,7 +920,6 @@ def start_studid(
     user: dict[str, Any],
 ) -> dict[str, str]:
 
-
     with get_connection() as conn:
         school = school_for(conn, user["student_id"])
         _identity(school)
@@ -855,7 +956,7 @@ def start_studid(
     ) as exc:
         raise HTTPException(
             503,
-            "Invalid Studid response. Please use email OTP.",
+            "Invalid Studid response. Please try again or verify using another method.",
         ) from exc
 
     with get_connection() as conn:
@@ -913,6 +1014,7 @@ def start_studid(
         "url": link,
     }
 
+
 def _parse_studid_session(session: dict[str, Any]) -> dict[str, Any]:
     entity_id = session.get("entityId")
     identifier = session.get("authIdentifier")
@@ -921,9 +1023,7 @@ def _parse_studid_session(session: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(entity_id, str) or not entity_id:
         raise HTTPException(503, "Invalid Studid institution response")
 
-    if identifier is not None and (
-        not isinstance(identifier, str) or not identifier.strip()
-    ):
+    if identifier is not None and (not isinstance(identifier, str) or not identifier.strip()):
         raise HTTPException(503, "Invalid Studid identity response")
 
     if not isinstance(affiliations, list) or any(
@@ -939,19 +1039,11 @@ def _parse_studid_session(session: dict[str, Any]) -> dict[str, Any]:
 
 
 def _flagged_sso_result(
-    conn: Connection[dict[str, Any]],
-    student_id: int,
     roles: set[str],
     flag: dict[str, Any],
 ) -> dict[str, Any]:
-    reasons = ", ".join(flag["reasons"])
-
     if "student" not in roles:
-        return require_manual(
-            conn,
-            student_id,
-            f"Flagged email ({reasons}); SSO did not return student affiliation",
-        )
+        return _manual_only_result(flag["email"], list(flag["reasons"]))
 
     return {
         "email_required": True,
@@ -974,12 +1066,7 @@ def _apply_studid(
 
     if not matched:
         if flag:
-            return require_manual(
-                conn,
-                student_id,
-                f"Flagged email ({', '.join(flag['reasons'])}); "
-                "SSO institution did not match",
-            )
+            return _manual_only_result(flag["email"], list(flag["reasons"]))
 
         return {
             "email_required": True,
@@ -1040,9 +1127,9 @@ def _apply_studid(
         return _manual_result()
 
     if flag:
-        return _flagged_sso_result(conn, student_id, roles, flag)
+        return _flagged_sso_result(roles, flag)
 
-    # authIdentifier is account-linking data, not a verified mailbox
+    # authIdentifier is account-linking data, not a verified email address
     return {
         "email_required": True,
         "message": (
@@ -1051,6 +1138,7 @@ def _apply_studid(
             "email address through OTP verification."
         ),
     }
+
 
 def complete_studid(
     user: dict[str, Any],
@@ -1120,11 +1208,7 @@ def complete_studid(
 
             current = school_for(conn, user["student_id"])
 
-            if not (
-                pending["school_id"]
-                == school["school_id"]
-                == current["school_id"]
-            ):
+            if not (pending["school_id"] == school["school_id"] == current["school_id"]):
                 conn.execute(
                     "DELETE FROM Studid_verifications WHERE student_id = %s",
                     (user["student_id"],),
@@ -1132,8 +1216,7 @@ def complete_studid(
                 return {
                     "email_required": True,
                     "message": (
-                        "Your institution changed. Verify your "
-                        "current institution's email."
+                        "Your institution changed. Verify your current institution's email."
                     ),
                 }
 
@@ -1157,12 +1240,13 @@ def complete_studid(
             "This institutional identity is already linked to another account",
         ) from exc
 
+
 def cancel_studid(
     user: dict[str, Any],
     verification_id: UUID,
 ) -> dict[str, bool]:
     with get_connection() as conn:
-        _lock_account(conn, user)
+        _lock_account(conn, user, allow_verified=True)
 
         conn.execute(
             """

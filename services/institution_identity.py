@@ -33,10 +33,8 @@ def hostname(value: Any) -> str:
         return ""
 
     try:
-        parsed = urlsplit(
-            value if "://" in value else "https://" + value
-        )
-        host = ((parsed.hostname or "").encode("idna").decode().lower() .rstrip("."))
+        parsed = urlsplit(value if "://" in value else "https://" + value)
+        host = (parsed.hostname or "").encode("idna").decode().lower().rstrip(".")
     except (ValueError, UnicodeError):
         return ""
 
@@ -194,9 +192,7 @@ def _fuzzy_match(
 
     ranked.sort(key=lambda item: -item[0])
 
-    if len(ranked) == 1 or (
-        len(ranked) > 1 and ranked[0][0] - ranked[1][0] >= FUZZY_MARGIN
-    ):
+    if len(ranked) == 1 or (len(ranked) > 1 and ranked[0][0] - ranked[1][0] >= FUZZY_MARGIN):
         return [ranked[0][1]]
 
     return []
@@ -232,10 +228,7 @@ def _search_universities(
         response.raise_for_status()
         rows = response.json()
 
-        if (
-            not isinstance(rows, list)
-            or any(not isinstance(row, dict) for row in rows)
-        ):
+        if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
             raise ValueError("Invalid university response")
 
         return tuple(rows)
@@ -303,12 +296,9 @@ def require_institution_email(
 
     domains = identity.get("domains", [])
 
-    if (
-        not isinstance(domains, list)
-        or not domain_matches(
-            email.rsplit("@", 1)[1],
-            domains,
-        )
+    if not isinstance(domains, list) or not domain_matches(
+        email.rsplit("@", 1)[1],
+        domains,
     ):
         raise HTTPException(
             400,
@@ -342,8 +332,7 @@ def _get_entity(
     except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(
             503,
-            "Institutional sign-in metadata is unavailable. "
-            "Please use email OTP.",
+            "Institutional sign-in metadata is unavailable. Please use email OTP.",
         ) from exc
 
 
@@ -372,7 +361,4 @@ def entity_matches(
 
     # scope: the security domain the IdP asserts for its users (e.g. wichita.edu)
     # matching it to the institution's domains is better than comparing organisation names/URLs
-    return any(
-        isinstance(scope, str) and domain_matches(scope, domains)
-        for scope in scopes
-    )
+    return any(isinstance(scope, str) and domain_matches(scope, domains) for scope in scopes)
