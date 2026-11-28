@@ -21,7 +21,7 @@ from services.institution_identity import (
     resolve_identity,
 )
 from services.institution_service import get_institution
-
+from services.rate_limit import SlidingWindow
 
 # this is the page the user sees after completing SSO via studid
 # this MUST be a HTTPS page, and so the application can't currently be the page
@@ -29,11 +29,24 @@ from services.institution_service import get_institution
 STUDID_RETURN_URL = "https://studid.io/"
 
 
-# keywords to flag in emails
+# keywords that mark an email address as possibly staff or faculty
 STAFF_LABELS = set(
     "hr legal payroll office president provost dean registrar "
-    "admissions financialaid bursar faculty staff".split()
+    "admissions financialaid bursar faculty staff "
+    "professor prof lecturer instructor adjunct emeritus emerita chair "
+    "director manager coordinator advisor adviser counselor librarian "
+    "admin administration dept department helpdesk support info contact "
+    "webmaster postmaster employee employees alumni alum".split()
 )
+
+# student-only email subdomains (students.example.edu)
+STUDENT_LABELS = {"student", "students", "stu", "stud"}
+
+TITLE_PREFIX = re.compile(r"(?:dr|prof|mr|mrs|ms)[._-][a-z]")
+NAME_PAIR = re.compile(r"[a-z]{2,}[._-](?:[a-z][._-])?[a-z]{2,}")
+
+# unused due to higher possibility of false positives, but can be used later
+# LETTERS_ONLY = re.compile(r"[a-z]{4,}")
 
 OTP_KEY = hmac.new(
     JWT_KEY.encode(),
@@ -48,18 +61,35 @@ def code_hash(student_id: int, email: str, code: str) -> str:
 
 
 def staff_reasons(email: str) -> list[str]:
+    # flag = needs stronger proof, not faculty/staff marking
     local, domain = email.lower().rsplit("@", 1)
-    tokens = set(re.split(r"[^a-z0-9]+", local))
-    tokens.update(domain.split(".")[:-2])
+    base = local.split("+", 1)[0]
+    labels = set(domain.split(".")[:-2])
+    tokens = set(re.split(r"[^a-z0-9]+", base)) | labels
 
-    return sorted(tokens & STAFF_LABELS)
+    reasons = sorted(tokens & STAFF_LABELS)
+
+    if TITLE_PREFIX.match(base):
+        reasons.append("title prefix")
+
+    if labels & STUDENT_LABELS:
+        return reasons
+
+    if NAME_PAIR.fullmatch(base):
+        reasons.append("first.last-style name")
+
+    # see comment at start of file: unused due to possibility of false positives
+    # elif LETTERS_ONLY.fullmatch(base):
+    #     reasons.append("name-only username without digits")
+
+    return reasons
 
 
 def staff_affiliation(roles: set[str]) -> bool:
-    if staff_affiliation(roles):
+    if roles & {"faculty", "staff"}:
         return True
 
-    # student workers ("employee" + "student") considered students
+    # student workers ("employee" + "student") are considered students
     return "employee" in roles and "student" not in roles
 
 
@@ -69,8 +99,7 @@ def school_for(
 ) -> dict[str, Any]:
     row = conn.execute(
         """
-        SELECT sc.*
-        FROM Enrolments e
+        SELECT sc.* FROM Enrolments e
         JOIN Schools sc USING (school_id)
         WHERE e.student_id = %s
         ORDER BY e.is_primary DESC, e.enrolment_id
@@ -93,8 +122,7 @@ def require_manual(
     # serialise creation of pending reviews for this account
     conn.execute(
         """
-        SELECT u.username
-        FROM Users u
+        SELECT u.username FROM Users u
         JOIN Students s USING (username)
         WHERE s.student_id = %s
         FOR UPDATE OF u
@@ -104,8 +132,7 @@ def require_manual(
 
     existing = conn.execute(
         """
-        SELECT authentication_id
-        FROM Authentications
+        SELECT authentication_id FROM Authentications
         WHERE student_id = %s AND status = 'pending'
         ORDER BY authentication_id DESC
         LIMIT 1
@@ -116,8 +143,7 @@ def require_manual(
     if existing:
         conn.execute(
             """
-            UPDATE Authentications
-            SET method = 'manual', reason = %s
+            UPDATE Authentications SET method = 'manual', reason = %s
             WHERE authentication_id = %s
             """,
             (reason, existing["authentication_id"]),
@@ -125,9 +151,7 @@ def require_manual(
     else:
         conn.execute(
             """
-            INSERT INTO Authentications (
-                student_id, status, method, reason
-            )
+            INSERT INTO Authentications (student_id, status, method, reason)
             VALUES (%s, 'pending', 'manual', %s)
             """,
             (student_id, reason),
@@ -196,12 +220,9 @@ def _lock_account(
 ) -> None:
     account = conn.execute(
         """
-        SELECT u.username, s.account_status
-        FROM Users u
+        SELECT u.username, s.account_status FROM Users u
         JOIN Students s USING (username)
-        WHERE u.username = %s
-          AND s.student_id = %s
-          AND u.deleted_timestamp IS NULL
+        WHERE u.username = %s AND s.student_id = %s AND u.deleted_timestamp IS NULL
         FOR UPDATE OF u
         """,
         (user["username"], user["student_id"]),
@@ -223,11 +244,8 @@ def _pending_manual(
 ) -> bool:
     row = conn.execute(
         """
-        SELECT 1
-        FROM Authentications
-        WHERE student_id = %s
-          AND status = 'pending'
-          AND method = 'manual'
+        SELECT 1 FROM Authentications
+        WHERE student_id = %s AND status = 'pending' AND method = 'manual'
         """,
         (student_id,),
     ).fetchone()
@@ -271,6 +289,70 @@ def otp_status(
     }
 
 
+
+def _sso_roles(
+    conn: Connection[dict[str, Any]],
+    student_id: int,
+    school_id: int,
+) -> set[str]:
+    row = conn.execute(
+        """
+        SELECT affiliations FROM Student_sso_evidence
+        WHERE student_id = %s AND school_id = %s AND expires_at > CURRENT_TIMESTAMP
+        """,
+        (student_id, school_id),
+    ).fetchone()
+
+    return set(row["affiliations"]) if row else set()
+
+
+def _flag_for(
+    conn: Connection[dict[str, Any]],
+    student_id: int,
+    school_id: int,
+) -> dict[str, Any] | None:
+    return conn.execute(
+        """
+        SELECT email, reasons FROM Verification_flags
+        WHERE student_id = %s AND school_id = %s
+        """,
+        (student_id, school_id),
+    ).fetchone()
+
+
+def _flag_email(
+    conn: Connection[dict[str, Any]],
+    student_id: int,
+    school_id: int,
+    email: str,
+    reasons: list[str],
+) -> dict[str, Any]:
+    conn.execute(
+        """
+        INSERT INTO Verification_flags (student_id, school_id, email, reasons)
+        VALUES (%s, %s, %s, %s)
+        ON CONFLICT (student_id) DO UPDATE SET
+            school_id = EXCLUDED.school_id,
+            email = EXCLUDED.email,
+            reasons = EXCLUDED.reasons,
+            created_at = CURRENT_TIMESTAMP
+        """,
+        (student_id, school_id, email, reasons),
+    )
+
+    return {
+        "sent": False,
+        "flagged": True,
+        "email": email,
+        "reasons": reasons,
+        "manual_available": True,
+        "message": (
+            "This address may belong to staff or faculty, so a code alone "
+            "isn't enough. Please confirm you're a student with your "
+            "institution's sign-in (SSO), or use manual verification."
+        ),
+    }
+
 def _check_send_limits(
     old: dict[str, Any] | None,
     now: datetime,
@@ -312,7 +394,7 @@ def _check_send_limits(
 def _school_identity(
     user: dict[str, Any],
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    # External lookups happen here, before any account row lock is taken.
+    # external lookups before any account row lock is taken
     with get_connection() as conn:
         school = school_for(conn, user["student_id"])
 
@@ -342,12 +424,20 @@ def start_otp(
         if _pending_manual(conn, student_id):
             return _manual_result()
 
+        reasons = staff_reasons(email)
+
+        if reasons and "student" not in _sso_roles(conn, student_id, school["school_id"]):
+            return _flag_email(conn, student_id, school["school_id"], email, reasons)
+
+        # an unflagged address (or one cleared by SSO) ends any earlier flag
+        conn.execute(
+            "DELETE FROM Verification_flags WHERE student_id = %s",
+            (student_id,),
+        )
+
         old = conn.execute(
             """
-            SELECT *
-            FROM Enrollment_otps
-            WHERE student_id = %s
-            FOR UPDATE
+            SELECT * FROM Enrollment_otps WHERE student_id = %s FOR UPDATE
             """,
             (student_id,),
         ).fetchone()
@@ -397,8 +487,8 @@ def start_otp(
             (student_id,),
         )
 
-    # The email provider is called after commit, so a slow provider
-    # never holds the account lock (which login also needs).
+    # email provider is called after commit
+    #   so slow providers never hold account lock (which login also needs)
     try:
         send_email(email, code)
     except HTTPException:
@@ -445,28 +535,10 @@ def _complete_verified_otp(
         (student_id,),
     )
 
-    reasons = staff_reasons(email)
-
-    if reasons:
-        return require_manual(
-            conn,
-            student_id,
-            "Office/staff email indicators: " + ", ".join(reasons),
-        )
-
     if _pending_manual(conn, student_id):
         return _manual_result()
 
-    evidence = conn.execute(
-        """
-        SELECT affiliations
-        FROM Student_sso_evidence
-        WHERE student_id = %s AND school_id = %s AND expires_at > CURRENT_TIMESTAMP
-        """,
-        (student_id, school["school_id"]),
-    ).fetchone()
-
-    roles = set(evidence["affiliations"]) if evidence else set()
+    roles = _sso_roles(conn, student_id, school["school_id"])
 
     if staff_affiliation(roles):
         return require_manual(
@@ -474,6 +546,12 @@ def _complete_verified_otp(
             student_id,
             "Institution returned staff/faculty affiliation",
         )
+
+    reasons = staff_reasons(email)
+
+    # flagged address: OTP isn't enough, a student affiliation from institution SSO is required
+    if reasons and "student" not in roles:
+        return _flag_email(conn, student_id, school["school_id"], email, reasons)
 
     conn.execute(
         """
@@ -484,12 +562,15 @@ def _complete_verified_otp(
         (email, student_id),
     )
 
-    reason = "Institution mailbox confirmed; office-name heuristic passed; "
+    conn.execute(
+        "DELETE FROM Verification_flags WHERE student_id = %s",
+        (student_id,),
+    )
 
     if "student" in roles:
-        reason += "same-application-account SSO student role observed"
+        reason = "Institution mailbox confirmed; SSO student affiliation observed"
     else:
-        reason += "student role not asserted"
+        reason = "Institution mailbox confirmed; unflagged address; no SSO student role"
 
     conn.execute(
         """
@@ -516,8 +597,9 @@ def _complete_verified_otp(
         "message": "Email verification complete",
     }
 
-
 def _check_otp_attempt(
+    conn: Connection[dict[str, Any]],
+    student_id: int,
     school: dict[str, Any],
     identity: dict[str, Any],
     row: dict[str, Any] | None,
@@ -561,9 +643,7 @@ def _check_otp_attempt(
         conn.execute(
             """
             UPDATE Enrollment_otps
-            SET failures = failures + 1,
-                locked_until = %s,
-                consumed = %s
+            SET failures = failures + 1, locked_until = %s, consumed = %s
             WHERE student_id = %s
             """,
             (
@@ -657,15 +737,40 @@ def cancel_otp(user: dict[str, Any]) -> dict[str, bool]:
 
         conn.execute(
             """
-            UPDATE Enrollment_otps
-            SET consumed = TRUE
-            WHERE student_id = %s
+            UPDATE Enrollment_otps SET consumed = TRUE WHERE student_id = %s
             """,
             (user["student_id"],),
         )
 
-    # Don't delete row, preserve failures and resend cooldown
+    # don't delete row, preserve failures and resend cooldown
     return {"cancelled": True}
+
+
+STUDID_DEFAULT_COOLDOWN = 60
+
+# studid allows 20 creations and 240 status checks per minute per IP
+#   backend uses a single IP for all users, so it needs to stay under that
+STUDID_BUDGETS = {
+    "POST": SlidingWindow(limit=18, seconds=60),
+    "GET": SlidingWindow(limit=200, seconds=60),
+}
+
+
+def _studid_busy(wait: int) -> HTTPException:
+    return HTTPException(
+        429,
+        "Institutional sign-in is busy right now. Please try SSO again in about a minute.",
+        headers={"Retry-After": str(wait)},
+    )
+
+
+def _retry_after_seconds(value: str | None) -> int:
+    try:
+        seconds = int(value) if value else STUDID_DEFAULT_COOLDOWN
+    except ValueError:
+        seconds = STUDID_DEFAULT_COOLDOWN
+
+    return min(max(seconds, 10), 300)
 
 
 def _studid_request(
@@ -673,6 +778,11 @@ def _studid_request(
     path: str,
     **kwargs: Any,
 ) -> dict[str, Any]:
+    wait = STUDID_BUDGETS[method].reserve()
+
+    if wait:
+        raise _studid_busy(max(wait, 5))
+
     try:
         response = httpx.request(
             method,
@@ -685,6 +795,11 @@ def _studid_request(
             },
             **kwargs,
         )
+
+        if response.status_code == 429:
+            # rate-limited: tell user to wait
+            raise _studid_busy(_retry_after_seconds(response.headers.get("Retry-After")))
+
         response.raise_for_status()
         data = response.json()
 
@@ -695,7 +810,7 @@ def _studid_request(
     except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(
             503,
-            "Studid unavailable. Please use .edu email OTP instead.",
+            "Studid is unavailable. Please try again later.",
         ) from exc
 
 
@@ -823,6 +938,31 @@ def _parse_studid_session(session: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _flagged_sso_result(
+    conn: Connection[dict[str, Any]],
+    student_id: int,
+    roles: set[str],
+    flag: dict[str, Any],
+) -> dict[str, Any]:
+    reasons = ", ".join(flag["reasons"])
+
+    if "student" not in roles:
+        return require_manual(
+            conn,
+            student_id,
+            f"Flagged email ({reasons}); SSO did not return student affiliation",
+        )
+
+    return {
+        "email_required": True,
+        "email": flag["email"],
+        "message": (
+            "Your student affiliation is confirmed. Now confirm your "
+            ".edu email address with a one-time code."
+        ),
+    }
+
+
 def _apply_studid(
     conn: Connection[dict[str, Any]],
     student_id: int,
@@ -830,7 +970,17 @@ def _apply_studid(
     parsed: dict[str, Any],
     matched: bool,
 ) -> dict[str, Any]:
+    flag = _flag_for(conn, student_id, school["school_id"])
+
     if not matched:
+        if flag:
+            return require_manual(
+                conn,
+                student_id,
+                f"Flagged email ({', '.join(flag['reasons'])}); "
+                "SSO institution did not match",
+            )
+
         return {
             "email_required": True,
             "message": (
@@ -871,14 +1021,15 @@ def _apply_studid(
     conn.execute(
         """
         UPDATE Students
-        SET studid_entity_id = %s,
-            studid_identifier = %s
+        SET studid_entity_id = %s, studid_identifier = %s
         WHERE student_id = %s
         """,
         (parsed["entity_id"], parsed["identifier"], student_id),
     )
 
-    if staff_affiliation(set(parsed["roles"])):
+    roles = set(parsed["roles"])
+
+    if staff_affiliation(roles):
         return require_manual(
             conn,
             student_id,
@@ -887,6 +1038,9 @@ def _apply_studid(
 
     if _pending_manual(conn, student_id):
         return _manual_result()
+
+    if flag:
+        return _flagged_sso_result(conn, student_id, roles, flag)
 
     # authIdentifier is account-linking data, not a verified mailbox
     return {
@@ -898,7 +1052,6 @@ def _apply_studid(
         ),
     }
 
-
 def complete_studid(
     user: dict[str, Any],
     verification_id: UUID,
@@ -908,11 +1061,8 @@ def complete_studid(
     with get_connection() as conn:
         pending = conn.execute(
             """
-            SELECT secret_token
-            FROM Studid_verifications
-            WHERE student_id = %s
-              AND verification_id = %s
-              AND expires_at > CURRENT_TIMESTAMP
+            SELECT secret_token FROM Studid_verifications
+            WHERE student_id = %s AND verification_id = %s AND expires_at > CURRENT_TIMESTAMP
             """,
             (user["student_id"], verification_id),
         ).fetchone()
@@ -943,7 +1093,7 @@ def complete_studid(
             "Test or invalid Studid sessions cannot verify enrollment",
         )
 
-    # Parse and match before taking the account lock (both may call APIs).
+    # parse and match before taking the account lock
     parsed = _parse_studid_session(session)
     matched = entity_matches(identity, parsed["entity_id"])
 
@@ -956,9 +1106,7 @@ def complete_studid(
                 """
                 SELECT school_id
                 FROM Studid_verifications
-                WHERE student_id = %s
-                  AND verification_id = %s
-                  AND expires_at > CURRENT_TIMESTAMP
+                WHERE student_id = %s AND verification_id = %s AND expires_at > CURRENT_TIMESTAMP
                 FOR UPDATE
                 """,
                 (user["student_id"], verification_id),
@@ -1019,8 +1167,7 @@ def cancel_studid(
         conn.execute(
             """
             DELETE FROM Studid_verifications
-            WHERE student_id = %s
-              AND verification_id = %s
+            WHERE student_id = %s AND verification_id = %s
             """,
             (user["student_id"], verification_id),
         )

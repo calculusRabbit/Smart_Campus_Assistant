@@ -64,26 +64,20 @@ class IdentityPolicyTests(unittest.TestCase):
                 UNIVERSITY,
             )
 
-    def test_crosswalk_requires_location_and_website(self):
+    def test_crosswalk_is_name_level_with_state_contradiction_check(self):
         self.assertTrue(
             identity.same_institution(
                 SCORECARD,
-                UNIVERSITY,
+                UNIVERSITY | {"city": "Other", "website": "https://other.edu"},
             )
         )
 
-        for change in (
-            {"city": "Other"},
-            {"state": "MO"},
-            {"website": "https://other.edu"},
-        ):
-            with self.subTest(change=change):
-                self.assertFalse(
-                    identity.same_institution(
-                        SCORECARD,
-                        UNIVERSITY | change,
-                    )
-                )
+        self.assertFalse(
+            identity.same_institution(
+                SCORECARD,
+                UNIVERSITY | {"state": "MO"},
+            )
+        )
 
     def test_ambiguous_crosswalk_fails_closed(self):
         candidates = [

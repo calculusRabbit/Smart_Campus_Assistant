@@ -1,3 +1,4 @@
+import difflib
 import os
 import re
 import time
@@ -17,9 +18,12 @@ def normalized_name(value: Any) -> str:
     if not isinstance(value, str):
         return ""
 
-    value = unicodedata.normalize("NFKD", value).casefold()
+    value = unicodedata.normalize("NFKD", value).casefold().replace("&", " and ")
+    value = re.sub(r"^\s*the\s+", "", value)
 
-    return "".join(character for character in value 
+    return "".join(
+        character
+        for character in value
         if character.isalnum() and not unicodedata.combining(character)
     )
 
@@ -80,42 +84,122 @@ def institution_names(record: dict[str, Any]) -> set[str]:
     return {normalized_name(value) for value in values if isinstance(value, str) and value.strip()}
 
 
+FUZZY_MIN_RATIO = 0.95
+FUZZY_MARGIN = 0.04
+
+
+def _has_domains(candidate: dict[str, Any]) -> bool:
+    domains = candidate.get("domains", [])
+
+    return isinstance(domains, list) and any(clean_domain(value) for value in domains)
+
+
+def _is_active_us(candidate: dict[str, Any]) -> bool:
+    return (
+        candidate.get("country_code") == "US"
+        and candidate.get("status", "active") == "active"
+        and _has_domains(candidate)
+    )
+
+
+def _candidate_state(candidate: dict[str, Any]) -> str:
+    return str(candidate.get("state") or candidate.get("region_code") or "").upper()
+
+
+def _state_conflicts(scorecard: dict[str, Any], candidate: dict[str, Any]) -> bool:
+    ours = str(scorecard.get("state") or "").upper()
+    theirs = _candidate_state(candidate)
+
+    return bool(ours and theirs and ours != theirs)
+
+
 def same_institution(
     scorecard: dict[str, Any],
     candidate: dict[str, Any],
 ) -> bool:
-    if candidate.get("country_code") != "US":
-        return False
+    """Name-level match: normalized name/alias, active US record with domains.
 
-    if candidate.get("status", "active") != "active":
-        return False
-
+    A state that is present on both sides but different is a contradiction
+    (same-named schools exist in different states), so it rejects the match.
+    """
     name = normalized_name(scorecard.get("name"))
 
-    if not name or name not in institution_names(candidate):
-        return False
+    return bool(
+        name
+        and _is_active_us(candidate)
+        and not _state_conflicts(scorecard, candidate)
+        and name in institution_names(candidate)
+    )
 
-    if (
-        str(candidate.get("state", "")).upper()
-        != str(scorecard.get("state", "")).upper()
-    ):
-        return False
 
+def _same_city(scorecard: dict[str, Any], candidate: dict[str, Any]) -> bool:
     city = normalized_name(scorecard.get("city"))
 
-    if not city or city != normalized_name(candidate.get("city")):
-        return False
+    return bool(city) and city == normalized_name(candidate.get("city"))
 
-    official_host = hostname(scorecard.get("school_url"))
-    candidate_host = hostname(candidate.get("website"))
-    domains = candidate.get("domains", [])
 
-    if not isinstance(domains, list):
-        return False
+def _same_website(scorecard: dict[str, Any], candidate: dict[str, Any]) -> bool:
+    host = hostname(scorecard.get("school_url"))
 
-    return bool(official_host and candidate_host
-        and official_host == candidate_host
-        and domain_matches(official_host, domains))
+    return bool(host) and host == hostname(candidate.get("website"))
+
+
+def _is_main_campus(_scorecard: dict[str, Any], candidate: dict[str, Any]) -> bool:
+    return not candidate.get("parent_id")
+
+
+def _narrow(
+    scorecard: dict[str, Any],
+    candidates: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    # tie-breakers only: never reject the only name match
+    for keep in (_same_city, _same_website, _is_main_campus):
+        if len(candidates) <= 1:
+            break
+
+        narrowed = [item for item in candidates if keep(scorecard, item)]
+
+        if narrowed:
+            candidates = narrowed
+
+    return candidates
+
+
+def _fuzzy_match(
+    scorecard: dict[str, Any],
+    candidates: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    # last resort for punctuation/abbreviation differences (needs the state to be the same)
+    ours = normalized_name(scorecard.get("name"))
+    state = str(scorecard.get("state") or "").upper()
+    ranked = []
+
+    for candidate in candidates:
+        if not ours or not state or _candidate_state(candidate) != state:
+            continue
+
+        if not _is_active_us(candidate):
+            continue
+
+        ratio = max(
+            (
+                difflib.SequenceMatcher(None, ours, name).ratio()
+                for name in institution_names(candidate)
+            ),
+            default=0.0,
+        )
+
+        if ratio >= FUZZY_MIN_RATIO:
+            ranked.append((ratio, candidate))
+
+    ranked.sort(key=lambda item: -item[0])
+
+    if len(ranked) == 1 or (
+        len(ranked) > 1 and ranked[0][0] - ranked[1][0] >= FUZZY_MARGIN
+    ):
+        return [ranked[0][1]]
+
+    return []
 
 
 @lru_cache(maxsize=512)
@@ -137,7 +221,6 @@ def _search_universities(
             params={
                 "name": query,
                 "country": "USA",
-                "limit": 30,
             },
             headers={
                 "X-Api-Key": key,
@@ -175,22 +258,31 @@ def search_universities(query: str) -> list[dict[str, Any]]:
 def resolve_identity(
     scorecard: dict[str, Any],
 ) -> dict[str, Any]:
-    matches = {
-        str(row["id"]): row
-        for row in search_universities(scorecard["name"])
-        if row.get("id") is not None
-        and same_institution(scorecard, row)
-    }
+    unique = list(
+        {
+            str(row["id"]): row
+            for row in search_universities(scorecard["name"])
+            if row.get("id") is not None
+        }.values()
+    )
+
+    matches = _narrow(
+        scorecard,
+        [row for row in unique if same_institution(scorecard, row)],
+    )
+
+    if not matches:
+        matches = _fuzzy_match(scorecard, unique)
 
     if len(matches) != 1:
         raise HTTPException(
             409,
             "We couldn't unambiguously match your institution's "
-            "email domains. Check your selected institution, "
+            "email domain(s). Plase recheck your selected institution, "
             "or use manual verification.",
         )
 
-    return next(iter(matches.values()))
+    return matches[0]
 
 
 def require_institution_email(
@@ -199,7 +291,7 @@ def require_institution_email(
 ) -> str:
     email = email.strip().lower()
 
-    # Consistent with AccountEmail and the existing OTP DB constraint.
+    # consistent with AccountEmail and the OTP DB constraint
     if not re.fullmatch(
         r"[a-z0-9._%+-]+@[a-z0-9.-]+\.edu",
         email,

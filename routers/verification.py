@@ -20,6 +20,7 @@ from services.institution_service import (
     get_enriched_institution,
     search_institutions,
 )
+from services.rate_limit import limit_institution_search
 from services.verification_service import (
     cancel_otp,
     cancel_studid,
@@ -31,9 +32,6 @@ from services.verification_service import (
     start_otp,
     start_studid,
 )
-
-from services.rate_limit import limit_institution_search
-
 
 router = APIRouter(tags=["verification"])
 
@@ -54,7 +52,6 @@ def institution(scorecard_id: int) -> dict[str, Any]:
     return get_enriched_institution(scorecard_id)
 
 
-@router.get("/verification")
 @router.get("/verification")
 def verification_status(
     user: User,
@@ -99,9 +96,18 @@ def verification_status(
             (user["student_id"], school["school_id"]),
         ).fetchone()
 
+        flag = conn.execute(
+            """
+            SELECT email, reasons FROM Verification_flags
+            WHERE student_id = %s AND school_id = %s
+            """,
+            (user["student_id"], school["school_id"]),
+        ).fetchone()
+
     response.headers["Cache-Control"] = "no-store"
 
     return {
+        "flag": flag,
         "school": school["school_name"],
         "school_id": school["school_id"],
         "account_status": student["account_status"],

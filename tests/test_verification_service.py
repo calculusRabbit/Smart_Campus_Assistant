@@ -50,9 +50,7 @@ class RoleTests(unittest.TestCase):
         for roles in ({"student", "employee", "member"}, {"student"}, set()):
             self.assertFalse(service.staff_affiliation(roles))
 
-    def test_first_last_email_is_not_a_staff_signal(self):
-        self.assertEqual(service.staff_reasons("jane.doe@example.edu"), [])
-        self.assertEqual(service.staff_reasons("payroll@example.edu"), ["payroll"])
+
 
 
 class StudidTests(unittest.TestCase):
@@ -74,7 +72,8 @@ class StudidTests(unittest.TestCase):
     def test_unmatched_entity_stores_nothing(self):
         conn = MagicMock()
         parsed = {"entity_id": "e", "identifier": None, "roles": ["staff"]}
-        result = service._apply_studid(conn, 1, SCHOOL, parsed, False)
+        with patch.object(service, "_flag_for", return_value=None):
+            result = service._apply_studid(conn, 1, SCHOOL, parsed, False)
         self.assertTrue(result["email_required"])
         conn.execute.assert_not_called()
 

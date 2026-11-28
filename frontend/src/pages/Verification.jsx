@@ -13,6 +13,9 @@ export default function Verification({ goTo }) {
   const [busy, setBusy] = useState(false);
   const [resendAt, setResendAt] = useState(0);
   const [helpAt, setHelpAt] = useState(0);
+  const [ssoRetryAt, setSsoRetryAt] = useState(0);
+  const [flaggedEmail, setFlaggedEmail] = useState("");
+  const [flaggedReasons, setFlaggedReasons] = useState([]);
   const [now, setNow] = useState(Date.now());
 
   const alive = useRef(true);
@@ -22,14 +25,9 @@ export default function Verification({ goTo }) {
     alive.current = true;
 
     const controller = new AbortController();
-    const timer = window.setInterval(
-      () => setNow(Date.now()),
-      1000,
-    );
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
 
-    apiFetch("/verification", {
-      signal: controller.signal,
-    })
+    apiFetch("/verification", { signal: controller.signal })
       .then((response) => response.json())
       .then((data) => {
         if (controller.signal.aborted) return;
@@ -37,37 +35,34 @@ export default function Verification({ goTo }) {
         setStatus(data);
 
         const otp = data.otp;
+        const sameSchool = Boolean(otp) && otp.school_id === data.school_id;
+        const otpActive =
+          sameSchool &&
+          !otp.consumed &&
+          Boolean(otp.challenge_id) &&
+          Date.parse(otp.expires_at) > Date.now();
+
+        if (sameSchool) {
+          const resend = Date.parse(otp.resend_available_at) || 0;
+
+          setResendAt(Math.max(resend, Date.parse(otp.locked_until) || 0));
+          setHelpAt(resend);
+        }
 
         if (
           data.verification?.method === "manual" &&
           data.verification?.status === "pending"
         ) {
           setStep("manual");
-        } else if (
-          otp &&
-          otp.school_id === data.school_id
-        ) {
-          const resend =
-            Date.parse(otp.resend_available_at) || 0;
-
-          setResendAt(
-            Math.max(
-              resend,
-              Date.parse(otp.locked_until) || 0,
-            ),
-          );
-          setHelpAt(resend);
-
-          if (
-            !otp.consumed &&
-            otp.challenge_id &&
-            Date.parse(otp.expires_at) > Date.now()
-          ) {
-            setEmail(otp.email);
-            setSentEmail(otp.email);
-            setChallengeId(otp.challenge_id);
-            setStep("otp-code");
-          }
+        } else if (otpActive) {
+          setEmail(otp.email);
+          setSentEmail(otp.email);
+          setChallengeId(otp.challenge_id);
+          setStep("otp-code");
+        } else if (data.flag) {
+          setFlaggedEmail(data.flag.email);
+          setFlaggedReasons(data.flag.reasons || []);
+          setStep("flagged");
         }
 
         if (data.studid_id) {
@@ -87,15 +82,9 @@ export default function Verification({ goTo }) {
     };
   }, []);
 
-  const resendWait = Math.max(
-    0,
-    Math.ceil((resendAt - now) / 1000),
-  );
-
-  const helpWait = Math.max(
-    0,
-    Math.ceil((helpAt - now) / 1000),
-  );
+  const resendWait = Math.max(0, Math.ceil((resendAt - now) / 1000));
+  const helpWait = Math.max(0, Math.ceil((helpAt - now) / 1000));
+  const ssoWait = Math.max(0, Math.ceil((ssoRetryAt - now) / 1000));
 
   async function run(action) {
     if (inFlight.current) return;
@@ -110,9 +99,7 @@ export default function Verification({ goTo }) {
         setMessage(err.message);
 
         if (err.retryAfter > 0) {
-          setResendAt(
-            Date.now() + err.retryAfter * 1000,
-          );
+          setResendAt(Date.now() + err.retryAfter * 1000);
         }
       }
     } finally {
@@ -127,13 +114,17 @@ export default function Verification({ goTo }) {
   async function post(path, body = {}) {
     const response = await apiFetch(path, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
 
     return response.json();
+  }
+
+  // SSO is rate limited per server, not per user: wait, don't send them elsewhere.
+  function handleSsoBusy(err) {
+    setSsoRetryAt(Date.now() + (err.retryAfter > 0 ? err.retryAfter : 60) * 1000);
+    setMessage("");
   }
 
   async function apply(result) {
@@ -141,7 +132,12 @@ export default function Verification({ goTo }) {
 
     setMessage(result.message || "");
 
-    if (result.email_required) {
+    if (result.flagged) {
+      setFlaggedEmail(result.email || "");
+      setFlaggedReasons(result.reasons || []);
+      setStep("flagged");
+    } else if (result.email_required) {
+      if (result.email) setEmail(result.email);
       setStep("otp-email");
     }
 
@@ -161,15 +157,10 @@ export default function Verification({ goTo }) {
   function startStudid() {
     if (inFlight.current) return;
 
-    const popup = window.open(
-      "about:blank",
-      "_blank",
-    );
+    const popup = window.open("about:blank", "_blank");
 
     if (!popup) {
-      setMessage(
-        "Please allow the sign-in tab, or use email OTP.",
-      );
+      setMessage("Please allow the sign-in tab to open, then try again.");
       return;
     }
 
@@ -177,23 +168,28 @@ export default function Verification({ goTo }) {
 
     void run(async () => {
       try {
-        const result = await post(
-          "/verification/studid",
-        );
+        const result = await post("/verification/studid");
 
         if (!alive.current) {
           popup.close();
           return;
         }
 
+        setSsoRetryAt(0);
         setStudidId(result.id);
         popup.location.replace(result.url);
 
         setMessage(
-          "Sign in with the other tab. When you're done, please close that tab and click 'Check institutional login'.",
+          "Sign in with the other tab. When you're done, close that tab and click 'Check institutional login'.",
         );
       } catch (err) {
         popup.close();
+
+        if (err.status === 429) {
+          handleSsoBusy(err);
+          return;
+        }
+
         throw err;
       }
     });
@@ -201,9 +197,18 @@ export default function Verification({ goTo }) {
 
   function checkStudid() {
     void run(async () => {
-      const result = await post(
-        `/verification/studid/${studidId}`,
-      );
+      let result;
+
+      try {
+        result = await post(`/verification/studid/${studidId}`);
+      } catch (err) {
+        if (err.status === 429) {
+          handleSsoBusy(err);
+          return;
+        }
+
+        throw err;
+      }
 
       if (!alive.current) return;
 
@@ -218,10 +223,9 @@ export default function Verification({ goTo }) {
   function switchToOtp() {
     void run(async () => {
       if (studidId) {
-        await apiFetch(
-          `/verification/studid/${studidId}`,
-          { method: "DELETE" },
-        );
+        await apiFetch(`/verification/studid/${studidId}`, {
+          method: "DELETE",
+        });
       }
 
       if (!alive.current) return;
@@ -233,18 +237,18 @@ export default function Verification({ goTo }) {
     });
   }
 
+  function useDifferentEmail() {
+    setEmail("");
+    switchToOtp();
+  }
+
   async function sendTo(address) {
-    const result = await post(
-      "/verification/otp/send",
-      { email: address },
-    );
+    const result = await post("/verification/otp/send", { email: address });
 
     if (!alive.current) return;
 
     if (result.resend_available_at) {
-      const deadline = Date.parse(
-        result.resend_available_at,
-      );
+      const deadline = Date.parse(result.resend_available_at);
 
       setResendAt(deadline);
       setHelpAt(deadline);
@@ -271,21 +275,13 @@ export default function Verification({ goTo }) {
     event.preventDefault();
 
     void run(async () => {
-      const result = await post(
-        "/verification/otp/check",
-        {
-          code,
-          challenge_id: challengeId,
-        },
-      );
+      const result = await post("/verification/otp/check", {
+        code,
+        challenge_id: challengeId,
+      });
 
-      if (
-        alive.current &&
-        result.otp_locked
-      ) {
-        setResendAt(
-          Date.parse(result.locked_until),
-        );
+      if (alive.current && result.otp_locked) {
+        setResendAt(Date.parse(result.locked_until));
         setChallengeId(null);
       }
 
@@ -295,10 +291,7 @@ export default function Verification({ goTo }) {
 
   function changeEmail() {
     void run(async () => {
-      await apiFetch(
-        "/verification/otp",
-        { method: "DELETE" },
-      );
+      await apiFetch("/verification/otp", { method: "DELETE" });
 
       if (!alive.current) return;
 
@@ -314,20 +307,14 @@ export default function Verification({ goTo }) {
   function requestManual() {
     void run(async () => {
       if (studidId) {
-        await apiFetch(
-          `/verification/studid/${studidId}`,
-          { method: "DELETE" },
-        );
+        await apiFetch(`/verification/studid/${studidId}`, {
+          method: "DELETE",
+        });
       }
 
-      await apiFetch(
-        "/verification/otp",
-        { method: "DELETE" },
-      );
+      await apiFetch("/verification/otp", { method: "DELETE" });
 
-      const result = await post(
-        "/verification/manual",
-      );
+      const result = await post("/verification/manual");
 
       if (alive.current) {
         setStudidId(null);
@@ -340,80 +327,78 @@ export default function Verification({ goTo }) {
   function upload(event) {
     event.preventDefault();
 
-    const body = new FormData(
-      event.currentTarget,
-    );
+    const body = new FormData(event.currentTarget);
 
     void run(async () => {
-      const response = await apiFetch(
-        "/verification/manual/document",
-        {
-          method: "POST",
-          body,
-        },
-      );
+      const response = await apiFetch("/verification/manual/document", {
+        method: "POST",
+        body,
+      });
 
       await apply(await response.json());
     });
   }
 
+  const ssoControls = (
+    <>
+      <button
+        type="button"
+        onClick={startStudid}
+        disabled={busy || !status || Boolean(studidId) || ssoWait > 0}
+      >
+        {ssoWait > 0 && !studidId
+          ? `Try SSO again in ${ssoWait}s`
+          : "Continue with institutional SSO"}
+      </button>
+
+      {studidId && (
+        <button
+          type="button"
+          onClick={checkStudid}
+          disabled={busy || ssoWait > 0}
+        >
+          {ssoWait > 0
+            ? `Check again in ${ssoWait}s`
+            : busy
+              ? "Checking..."
+              : "Check institutional login"}
+        </button>
+      )}
+
+      {ssoWait > 0 && (
+        <p role="status">
+          Institutional sign-in is busy right now. Please try SSO again in
+          about {ssoWait} seconds.
+          {studidId ? " Your sign-in is saved; you don't need to start over." : ""}
+        </p>
+      )}
+    </>
+  );
+
   return (
-    <main
-      style={{
-        maxWidth: 650,
-        margin: "2rem auto",
-      }}
-    >
+    <main style={{ maxWidth: 650, margin: "2rem auto" }}>
       <h1>Student verification</h1>
 
-      <p>
-        Institution: {status?.school || "Loading..."}
-      </p>
-      <p>
-        Status: {status?.account_status || "Loading..."}
-      </p>
+      <p>Institution: {status?.school || "Loading..."}</p>
+      <p>Status: {status?.account_status || "Loading..."}</p>
 
       {status?.verification?.admin_message && (
         <p>{status.verification.admin_message}</p>
       )}
 
-      {message && (
-        <p role="status">{message}</p>
-      )}
+      {message && <p role="status">{message}</p>}
 
       {step === "sso" && (
         <section>
           <h2>Institutional sign-in — preferred</h2>
 
           <p>
-            Use your institution&apos;s sign-in through Studid.
-            It opens in another tab; keep this application
-            tab open. You&apos;ll then confirm your .edu email.
+            Use your institution&apos;s sign-in through Studid. It opens in
+            another tab; keep this application tab open. You&apos;ll then
+            confirm your .edu email.
           </p>
 
-          <button
-            type="button"
-            onClick={startStudid}
-            disabled={
-              busy ||
-              !status ||
-              Boolean(studidId)
-            }
-          >
-            Continue with institutional SSO
-          </button>
-
-          {studidId && (
-            <button
-              type="button"
-              onClick={checkStudid}
-              disabled={busy}
-            >
-              {busy
-                ? "Checking..."
-                : "Check institutional login"}
-            </button>
-          )}
+          {ssoControls}
 
           <div>
             <button
@@ -424,6 +409,31 @@ export default function Verification({ goTo }) {
               I don&apos;t want to use SSO, or I can&apos;t use SSO
             </button>
           </div>
+        </section>
+      )}
+
+      {step === "flagged" && (
+        <section>
+          <h2>One more step to confirm you&apos;re a student</h2>
+
+          <p>
+            {flaggedEmail || "This address"} may belong to staff or faculty
+            {flaggedReasons.length > 0 ? ` (${flaggedReasons.join(", ")})` : ""}
+            , so a code alone isn&apos;t enough. Sign in with your institution
+            to confirm your student status. This is the fastest option.
+          </p>
+
+          {ssoControls}
+
+          <div>
+            <button type="button" onClick={requestManual} disabled={busy}>
+              I can&apos;t use SSO — verify manually instead
+            </button>
+          </div>
+
+          <button type="button" onClick={useDifferentEmail} disabled={busy}>
+            Use a different email
+          </button>
         </section>
       )}
 
@@ -439,27 +449,16 @@ export default function Verification({ goTo }) {
                 autoComplete="email"
                 required
                 value={email}
-                onChange={(event) =>
-                  setEmail(event.target.value)
-                }
+                onChange={(event) => setEmail(event.target.value)}
               />
             </label>
 
-            <button
-              type="submit"
-              disabled={busy || resendWait > 0}
-            >
-              {resendWait > 0
-                ? `Send code in ${resendWait}s`
-                : "Send code"}
+            <button type="submit" disabled={busy || resendWait > 0}>
+              {resendWait > 0 ? `Send code in ${resendWait}s` : "Send code"}
             </button>
           </form>
 
-          <button
-            type="button"
-            onClick={requestManual}
-            disabled={busy}
-          >
+          <button type="button" onClick={requestManual} disabled={busy}>
             I can&apos;t access, or don&apos;t have, an .edu email
           </button>
         </section>
@@ -469,10 +468,7 @@ export default function Verification({ goTo }) {
         <section>
           <h2>Enter your verification code</h2>
 
-          <p>
-            Code sent to {sentEmail}.
-            Codes expire in five minutes.
-          </p>
+          <p>Code sent to {sentEmail}. Codes expire in five minutes.</p>
 
           <form onSubmit={checkCode}>
             <label>
@@ -484,16 +480,11 @@ export default function Verification({ goTo }) {
                 maxLength={6}
                 value={code}
                 required
-                onChange={(event) =>
-                  setCode(event.target.value)
-                }
+                onChange={(event) => setCode(event.target.value)}
               />
             </label>
 
-            <button
-              type="submit"
-              disabled={busy || !challengeId}
-            >
+            <button type="submit" disabled={busy || !challengeId}>
               Verify code
             </button>
           </form>
@@ -501,14 +492,9 @@ export default function Verification({ goTo }) {
           <div>
             <button
               type="button"
-              onClick={() =>
-                void run(() => sendTo(sentEmail))
-              }
+              onClick={() => void run(() => sendTo(sentEmail))}
               disabled={busy || resendWait > 0}
-              style={{
-                opacity:
-                  busy || resendWait > 0 ? 0.5 : 1,
-              }}
+              style={{ opacity: busy || resendWait > 0 ? 0.5 : 1 }}
             >
               {resendWait > 0
                 ? `Resend code in ${resendWait}s`
@@ -521,20 +507,13 @@ export default function Verification({ goTo }) {
               type="button"
               onClick={requestManual}
               disabled={busy || helpWait > 0}
-              style={{
-                opacity:
-                  busy || helpWait > 0 ? 0.5 : 1,
-              }}
+              style={{ opacity: busy || helpWait > 0 ? 0.5 : 1 }}
             >
               I don&apos;t see the OTP email in my inbox
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={changeEmail}
-            disabled={busy}
-          >
+          <button type="button" onClick={changeEmail} disabled={busy}>
             Change email
           </button>
         </section>
@@ -545,9 +524,8 @@ export default function Verification({ goTo }) {
           <h2>Manual enrollment document</h2>
 
           <p>
-            Submit a current enrollment letter or schedule.
-            Redact unrelated personal information.
-            One PDF, maximum 5 MiB.
+            Submit a current enrollment letter or schedule. Redact unrelated
+            personal information. One PDF, maximum 5 MiB.
           </p>
 
           <form onSubmit={upload}>
@@ -558,21 +536,14 @@ export default function Verification({ goTo }) {
               required
             />
 
-            <button
-              type="submit"
-              disabled={busy}
-            >
+            <button type="submit" disabled={busy}>
               Submit document
             </button>
           </form>
         </section>
       )}
 
-      <button
-        type="button"
-        onClick={() => goTo("dashboard")}
-        disabled={busy}
-      >
+      <button type="button" onClick={() => goTo("dashboard")} disabled={busy}>
         Back to dashboard
       </button>
     </main>
