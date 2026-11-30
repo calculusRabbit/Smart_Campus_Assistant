@@ -8,6 +8,7 @@ from psycopg.errors import UniqueViolation
 
 from auth import (
     ACCESS_TOKEN_MINUTES,
+    BEARER,
     DUMMY_HASH,
     create_session,
     hash_password,
@@ -178,8 +179,7 @@ class AuthService:
 
         return {
             "access_token": token,
-            # auth label, not a password/secret
-            "token_type": "bearer",  # nosec B105
+            "token_type": BEARER,  
             "expires_in": ACCESS_TOKEN_MINUTES * 60,
             "user": public_user(user),
         }

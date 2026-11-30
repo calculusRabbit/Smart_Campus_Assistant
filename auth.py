@@ -24,6 +24,8 @@ JWT_AUDIENCE = "smart-campus-api"
 ACCESS_TOKEN_MINUTES = 15
 JWT_ALGORITHM = "HS256"
 
+BEARER = "bearer"
+
 password_hash = PasswordHash.recommended()
 
 # helps prevent timing attacks with nonexistent usernames

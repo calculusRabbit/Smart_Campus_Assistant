@@ -14,15 +14,28 @@ export default function Login({ goTo }) {
     localStorage.removeItem("loginNotice");
   }, []);
 
+  const [busy, setBusy] = useState(false);
+
   async function handleSubmit(e) {
     e.preventDefault(); //prevent browser default form submission
+
+    if (busy) return;
+    setBusy(true);
 
     try {
       await login(email, password);
       setError("");
       goTo("dashboard");
     } catch (err) {
-      setError(err.message);
+      const minutes = Math.ceil(err.retryAfter / 60);
+
+      setError(
+        err.status === 429 && minutes > 0
+          ? `${err.message} (try again in about ${minutes} min)`
+          : err.message,
+      );
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -58,8 +71,8 @@ export default function Login({ goTo }) {
             onChange={(e) => setPassword(e.target.value)}
             required
           />
-          <button type="submit" className={styles.button}>
-            Log In
+          <button type="submit" className={styles.button} disabled={busy}>
+            {busy ? "Logging in..." : "Log In"}
           </button>
         </form>
 
