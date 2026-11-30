@@ -402,5 +402,51 @@ class AccountGuardTests(unittest.TestCase):
         self.assertIs(type(service._check_send_limits(old, now)), int)
 
 
+
+class StudidUserLimitTests(unittest.TestCase):
+    def test_start_is_refused_before_calling_studid_for_a_verified_account(self):
+        manager, _ = connection({"username": "u", "account_status": "open"})
+
+        with (
+            patch.object(service, "_school_identity", return_value=(SCHOOL, IDENTITY)),
+            patch.object(service, "get_connection", return_value=manager),
+            patch.object(service, "_studid_request") as request,
+            self.assertRaises(HTTPException) as caught,
+        ):
+            service.start_studid(USER)
+
+        self.assertEqual(caught.exception.status_code, 409)
+        request.assert_not_called()
+
+    def test_start_is_refused_while_a_manual_review_is_pending(self):
+        manager, _ = connection({"username": "u", "account_status": "pending"})
+
+        with (
+            patch.object(service, "_school_identity", return_value=(SCHOOL, IDENTITY)),
+            patch.object(service, "get_connection", return_value=manager),
+            patch.object(service, "_pending_manual", return_value=True),
+            patch.object(service, "_studid_request") as request,
+            self.assertRaises(HTTPException) as caught,
+        ):
+            service.start_studid(USER)
+
+        self.assertEqual(caught.exception.status_code, 409)
+        request.assert_not_called()
+
+    def test_one_student_cannot_use_up_the_shared_budget(self):
+        limiter = rate_limit.KeyedLimiter(2, 600)
+
+        service._limit_studid_user(limiter, 1)
+        service._limit_studid_user(limiter, 1)
+        service._limit_studid_user(limiter, 2)
+
+        with self.assertRaises(HTTPException) as caught:
+            service._limit_studid_user(limiter, 1)
+
+        self.assertEqual(caught.exception.status_code, 429)
+        self.assertIn("Retry-After", caught.exception.headers)
+
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -21,7 +21,12 @@ from services.institution_identity import (
     resolve_identity,
 )
 from services.institution_service import get_institution
-from services.rate_limit import SlidingWindow
+from services.rate_limit import (
+    STUDID_CHECK_LIMIT,
+    STUDID_START_LIMIT,
+    KeyedLimiter,
+    SlidingWindow,
+)
 
 # this is the page the user sees after completing SSO via studid
 # this MUST be a HTTPS page, and so the application can't currently be the page
@@ -916,13 +921,31 @@ def _studid_request(
         ) from exc
 
 
+def _limit_studid_user(limiter: KeyedLimiter, student_id: int) -> None:
+    wait = limiter.reserve(str(student_id))
+
+    if wait:
+        raise HTTPException(
+            429,
+            "Too many sign-in attempts. Please try SSO again in a bit.",
+            headers={"Retry-After": str(wait)},
+        )
+
+
 def start_studid(
     user: dict[str, Any],
 ) -> dict[str, str]:
+    # external lookups before any account lock is taken
+    school, _ = _school_identity(user)
 
+    # refuse before spending the shared Studid quota
     with get_connection() as conn:
-        school = school_for(conn, user["student_id"])
-        _identity(school)
+        _lock_account(conn, user)
+
+        if _pending_manual(conn, user["student_id"]):
+            raise HTTPException(409, "A manual review is already pending for your account")
+
+    _limit_studid_user(STUDID_START_LIMIT, user["student_id"])
 
     secret = secrets.token_urlsafe(32)
 
@@ -1161,6 +1184,8 @@ def complete_studid(
             "Verification expired or does not belong to this account",
         )
 
+    _limit_studid_user(STUDID_CHECK_LIMIT, user["student_id"])
+    
     data = _studid_request(
         "GET",
         f"auth/verification/{verification_id}",

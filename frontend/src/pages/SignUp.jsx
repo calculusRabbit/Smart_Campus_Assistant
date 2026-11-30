@@ -138,11 +138,21 @@ export default function SignUp({ goTo }) {
         ...institution,
         captcha,
       });
-      await login(email, password);
-      goTo("verification");
-    } catch (err) {
+      } catch (err) {
       setError(err.message);
       setCaptchaKey((value) => value + 1);
+      return;
+    }
+
+    try {
+      await login(email, password);
+      goTo("verification");
+    } catch {
+      localStorage.setItem(
+        "loginNotice",
+        "Your account was created. Please log in to continue verification.",
+      );
+      goTo("login");
     }
   }
 

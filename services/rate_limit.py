@@ -127,3 +127,7 @@ limit_captcha = limit_per_client(
 
 # failed passwords per account: 10 per 15 minutes
 LOGIN_FAILURES = KeyedLimiter(10, 900)
+
+# per-student cap, so one account can't use up shared Studid budget
+STUDID_START_LIMIT = KeyedLimiter(5, 600)
+STUDID_CHECK_LIMIT = KeyedLimiter(30, 60)
