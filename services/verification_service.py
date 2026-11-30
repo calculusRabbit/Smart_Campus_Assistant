@@ -1185,7 +1185,7 @@ def complete_studid(
         )
 
     _limit_studid_user(STUDID_CHECK_LIMIT, user["student_id"])
-    
+
     data = _studid_request(
         "GET",
         f"auth/verification/{verification_id}",

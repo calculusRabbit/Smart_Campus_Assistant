@@ -402,7 +402,6 @@ class AccountGuardTests(unittest.TestCase):
         self.assertIs(type(service._check_send_limits(old, now)), int)
 
 
-
 class StudidUserLimitTests(unittest.TestCase):
     def test_start_is_refused_before_calling_studid_for_a_verified_account(self):
         manager, _ = connection({"username": "u", "account_status": "open"})
@@ -445,7 +444,6 @@ class StudidUserLimitTests(unittest.TestCase):
 
         self.assertEqual(caught.exception.status_code, 429)
         self.assertIn("Retry-After", caught.exception.headers)
-
 
 
 if __name__ == "__main__":

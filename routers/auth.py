@@ -128,5 +128,5 @@ def admin_login(request: AdminLoginRequest, response: Response) -> dict[str, str
     response.headers["Cache-Control"] = "no-store"
     return {
         "access_token": token,
-        "token_type": "bearer", #nosec B105 - OAuth token type label (not password/secret)
+        "token_type": "bearer",  # nosec B105 - OAuth token type label (not password/secret)
     }

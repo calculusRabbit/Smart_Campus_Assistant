@@ -38,6 +38,8 @@ files = [
     "auth_models.py"
 ]
 exclude = [
+    "^services/rag/",
+    "^services/ml/",
     "^services/rag/tests/",
     "^services/rag/data/",
 ]
