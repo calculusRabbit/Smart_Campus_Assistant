@@ -32,7 +32,9 @@
    the box is tight so the margins are small to fit words like Hackathon */
 .box :global(.fc-daygrid-event) {
   margin: 0;
-  font-size: 11px;
+  font-size: 10px;
+  line-height: 1.4;
+  letter-spacing: -0.3px;
   white-space: normal;
 }
 

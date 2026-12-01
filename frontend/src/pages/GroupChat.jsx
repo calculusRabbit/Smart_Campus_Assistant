@@ -106,7 +106,7 @@ function ChatWindow({ group, onSent }) {
         <input
           className={styles.input}
           aria-label="Message"
-          placeholder="Type a message..."
+          placeholder="Message..."
           maxLength={500}
           value={input}
           onChange={(e) => setInput(e.target.value)}
