@@ -2,7 +2,13 @@ import { test, expect } from "@playwright/test";
 import { login, openFromMenu } from "./helpers";
 
 test("logged out user is sent to the login page", async ({ page }) => {
-  for (const url of ["/dashboard", "/profile", "/reviews", "/verification"]) {
+  for (const url of [
+    "/dashboard",
+    "/profile",
+    "/reviews",
+    "/groups",
+    "/verification",
+  ]) {
     await page.goto(url);
     await expect(page).toHaveURL("/login");
   }
@@ -56,6 +62,29 @@ test("dropdown opens each page with its own url", async ({ page }) => {
   // profile has the top bar too now (QA-1), so go back with the dropdown
   await openFromMenu(page, "Dashboard");
   await expect(page).toHaveURL("/dashboard");
+});
+
+test("group chat shows a message after sending it", async ({ page }) => {
+  await login(page);
+  await openFromMenu(page, "Group Chat");
+  await expect(page).toHaveURL("/groups");
+
+  await page.getByRole("textbox", { name: "Message" }).fill("hello everyone");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("log")).toContainText("hello everyone");
+  // the chat list shows it too
+  await expect(page.getByRole("button", { name: /CS 598/ })).toContainText(
+    "You: hello everyone",
+  );
+});
+
+test("group chat search filters the list", async ({ page }) => {
+  await login(page);
+  await openFromMenu(page, "Group Chat");
+
+  await page.getByRole("searchbox", { name: "Search groups" }).fill("coding");
+  await expect(page.getByRole("button", { name: /Coding Club/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /CS 598/ })).toBeHidden();
 });
 
 test("browser back button goes to the page before", async ({ page }) => {

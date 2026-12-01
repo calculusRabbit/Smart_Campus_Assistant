@@ -16,6 +16,7 @@
   --primary-hover: #5151cd;
   --on-primary: #ffffff;
   --primary-soft: #e6e7ff;
+  --bubble-bg: #f0f0f3;
 
   --danger: #b91c1c;
   --danger-hover: #991b1b;
@@ -63,6 +64,7 @@
   --primary-hover: #c9c3ff;
   --on-primary: #13131e;
   --primary-soft: #262a65;
+  --bubble-bg: #2c2c44;
 
   --danger: #fca5a5;
   --danger-hover: #fecaca;
@@ -94,6 +96,7 @@
   --primary: #0063a3;
   --primary-hover: #004f82;
   --primary-soft: #d6ecfa;
+  --bubble-bg: #e8edf4;
 
   --danger: #a33f00;
   --danger-hover: #7f3000;

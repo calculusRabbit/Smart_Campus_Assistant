@@ -14,6 +14,7 @@ import SignUp from "./pages/SignUp";
 import Profile from "./pages/Profile";
 import Reviews from "./pages/Reviews";
 import ProfessorPage from "./pages/ProfessorPage";
+import GroupChat from "./pages/GroupChat";
 import NotFound from "./pages/NotFound";
 import { getUser } from "./api";
 import Verification from "./pages/Verification";
@@ -27,6 +28,7 @@ const urls = {
   "ml-classifier": "/ml-classifier",
   profile: "/profile",
   reviews: "/reviews",
+  groups: "/groups",
   verification: "/verification",
 };
 
@@ -130,6 +132,14 @@ function App() {
         element={
           <RequireLogin>
             <MLClassifier goTo={goTo} />
+          </RequireLogin>
+        }
+      />
+      <Route
+        path="/groups"
+        element={
+          <RequireLogin>
+            <GroupChat goTo={goTo} />
           </RequireLogin>
         }
       />

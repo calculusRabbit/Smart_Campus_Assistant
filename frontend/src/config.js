@@ -8,6 +8,7 @@ export const NAV_LINKS = [
   { page: "dashboard", label: "Dashboard" },
   { page: "ml-classifier", label: "ML Classifier" },
   { page: "reviews", label: "Reviews" },
+  { page: "groups", label: "Group Chat" },
   { page: "appointments", label: "Appointments" },
   { page: "profile", label: "Profile" },
 ];
