@@ -17,14 +17,6 @@ export default function SignUp({ goTo }) {
   const [zipcode, setZipcode] = useState("");
   const [location, setLocation] = useState(null);
   const [isPrimary, setIsPrimary] = useState(true);
-  const [degreeLevel, setDegreeLevel] = useState("");
-  const [majors, setMajors] = useState("");
-  const [minors, setMinors] = useState("");
-  const splitSubjects = (value) =>
-    value
-      .split(";")
-      .map((item) => item.trim())
-      .filter(Boolean);
 
   function useLocation() {
     if (!navigator.geolocation) {
@@ -130,15 +122,12 @@ export default function SignUp({ goTo }) {
         zipcode: zipcode || null,
         ...(location ?? {}),
         is_primary: isPrimary,
-        degree_level: degreeLevel,
-        majors: splitSubjects(majors),
-        minors: splitSubjects(minors),
         password: password,
         interests: interestList,
         ...institution,
         captcha,
       });
-      } catch (err) {
+    } catch (err) {
       setError(err.message);
       setCaptchaKey((value) => value + 1);
       return;
@@ -236,30 +225,6 @@ export default function SignUp({ goTo }) {
               onChange={(event) => setIsPrimary(!event.target.checked)}
             />
             This is not my primary institution
-          </label>
-          <label>
-            Degree level
-            <input
-              required
-              maxLength={100}
-              value={degreeLevel}
-              placeholder="Associate, bachelor, master, doctorate, certificate, non-degree"
-              onChange={(event) => setDegreeLevel(event.target.value)}
-            />
-          </label>
-          <label>
-            Current majors (optional; separate multiple with semicolons)
-            <input
-              value={majors}
-              onChange={(event) => setMajors(event.target.value)}
-            />
-          </label>
-          <label>
-            Current minors (optional; separate multiple with semicolons)
-            <input
-              value={minors}
-              onChange={(event) => setMinors(event.target.value)}
-            />
           </label>
 
           <p className={styles.label}>Date of birth</p>

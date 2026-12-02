@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { apiFetch, refreshUser } from "../api";
+import { Navigate } from "react-router-dom";
+import { apiFetch, logout, refreshUser } from "../api";
 
 export default function Verification({ goTo }) {
   const [status, setStatus] = useState(null);
@@ -32,6 +33,14 @@ export default function Verification({ goTo }) {
       .then((response) => response.json())
       .then((data) => {
         if (controller.signal.aborted) return;
+
+        if (data.account_status === "open") {
+          // sync the cached user first so route guards let the student through
+          refreshUser()
+            .then(() => alive.current && setStatus(data))
+            .catch((err) => alive.current && setMessage(err.message));
+          return;
+        }
 
         setStatus(data);
 
@@ -123,12 +132,17 @@ export default function Verification({ goTo }) {
     return response.json();
   }
 
-  // SSO is rate limited per server, not per user: wait, don't send them elsewhere.
+  // SSO is rate limited per server, not per user: wait, don't send them elsewhere
   function handleSsoBusy(err) {
     setSsoRetryAt(
       Date.now() + (err.retryAfter > 0 ? err.retryAfter : 60) * 1000,
     );
     setMessage("");
+  }
+
+  async function handleLogout() {
+    await logout().catch(() => {});
+    goTo("login");
   }
 
   async function apply(result) {
@@ -216,6 +230,14 @@ export default function Verification({ goTo }) {
       }
 
       if (!alive.current) return;
+
+      if (result.studid_debug) {
+        // STUDID_LOG_RAW=console/both (for dev environment only)
+        console.log(
+          "Studid response (no email returned):",
+          result.studid_debug,
+        );
+      }
 
       if (!result.pending) {
         setStudidId(null);
@@ -382,6 +404,10 @@ export default function Verification({ goTo }) {
       )}
     </>
   );
+
+  if (status?.account_status === "open") {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   return (
     <main style={{ maxWidth: 650, margin: "2rem auto" }}>
@@ -552,8 +578,12 @@ export default function Verification({ goTo }) {
         </section>
       )}
 
-      <button type="button" onClick={() => goTo("dashboard")} disabled={busy}>
-        Back to dashboard
+      <button type="button" onClick={() => goTo("profile")} disabled={busy}>
+        Account settings / delete account
+      </button>
+
+      <button type="button" onClick={handleLogout} disabled={busy}>
+        Log out
       </button>
     </main>
   );

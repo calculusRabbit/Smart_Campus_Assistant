@@ -30,7 +30,43 @@ const urls = {
   verification: "/verification",
 };
 
-// pages that need a logged in user
+// application pages are only for verified students (account_status is "open")
+// logged-out users go to /login, unverified students need to finish verification first
+function RequireVerified({ children }) {
+  const user = getUser();
+
+  if (user === null) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (user.account_status !== "open") {
+    return <Navigate to="/verification" replace />;
+  }
+
+  return children;
+}
+
+// verification page is only for logged in users (who are unverified)
+function RequireUnverified({ children }) {
+  const user = getUser();
+
+  if (user === null) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (user.account_status === "open") {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return children;
+}
+
+// where a logged in student belongs: verified students use the app, others verify first
+function homePath(user) {
+  return user.account_status === "open" ? "/dashboard" : "/verification";
+}
+
+// any logged in student, verified or not (account page)
 function RequireLogin({ children }) {
   if (getUser() === null) {
     return <Navigate to="/login" replace />;
@@ -38,26 +74,20 @@ function RequireLogin({ children }) {
   return children;
 }
 
-// reviews are only for verified students (account_status is "open")
-function RequireVerified({ goTo, children }) {
+// login and sign up make no sense when you are already logged in
+function LoggedOutOnly({ children }) {
   const user = getUser();
-  if (user.account_status !== "open") {
-    return (
-      <main>
-        <p>Student verification is required to access reviews.</p>
-        <button onClick={() => goTo("dashboard")}>Back to dashboard</button>
-      </main>
-    );
+
+  if (user !== null) {
+    return <Navigate to={homePath(user)} replace />;
   }
   return children;
 }
 
-// login and sign up make no sense when you are already logged in
-function LoggedOutOnly({ children }) {
-  if (getUser() !== null) {
-    return <Navigate to="/dashboard" replace />;
-  }
-  return children;
+function Home() {
+  const user = getUser();
+
+  return <Navigate to={user === null ? "/login" : homePath(user)} replace />;
 }
 
 // the professor id comes from the url, like /professors/12
@@ -90,7 +120,7 @@ function App() {
 
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/" element={<Home />} />
 
       <Route
         path="/login"
@@ -110,27 +140,36 @@ function App() {
       />
 
       <Route
+        path="/verification"
+        element={
+          <RequireUnverified>
+            <Verification goTo={goTo} />
+          </RequireUnverified>
+        }
+      />
+
+      <Route
         path="/dashboard"
         element={
-          <RequireLogin>
+          <RequireVerified>
             <Dashboard goTo={goTo} />
-          </RequireLogin>
+          </RequireVerified>
         }
       />
       <Route
         path="/appointments"
         element={
-          <RequireLogin>
+          <RequireVerified>
             <Appointments goTo={goTo} />
-          </RequireLogin>
+          </RequireVerified>
         }
       />
       <Route
         path="/ml-classifier"
         element={
-          <RequireLogin>
+          <RequireVerified>
             <MLClassifier goTo={goTo} />
-          </RequireLogin>
+          </RequireVerified>
         }
       />
       <Route
@@ -142,31 +181,19 @@ function App() {
         }
       />
       <Route
-        path="/verification"
-        element={
-          <RequireLogin>
-            <Verification goTo={goTo} />
-          </RequireLogin>
-        }
-      />
-      <Route
         path="/reviews"
         element={
-          <RequireLogin>
-            <RequireVerified goTo={goTo}>
-              <Reviews goTo={goTo} openProfessor={openProfessor} />
-            </RequireVerified>
-          </RequireLogin>
+          <RequireVerified>
+            <Reviews goTo={goTo} openProfessor={openProfessor} />
+          </RequireVerified>
         }
       />
       <Route
         path="/professors/:professorId"
         element={
-          <RequireLogin>
-            <RequireVerified goTo={goTo}>
-              <ProfessorRoute goTo={goTo} />
-            </RequireVerified>
-          </RequireLogin>
+          <RequireVerified>
+            <ProfessorRoute goTo={goTo} />
+          </RequireVerified>
         }
       />
 

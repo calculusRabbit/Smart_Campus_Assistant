@@ -23,6 +23,7 @@ import DeactivateAccount from "../components/DeactivateAccount";
 
 export default function Profile({ goTo }) {
   const user = getUser();
+  const verified = user.account_status === "open";
 
   // major and year have no backend yet so keep them in the browser for now
   const [major, setMajor] = useState(localStorage.getItem("major") || "");
@@ -206,15 +207,27 @@ export default function Profile({ goTo }) {
           </button>
         </form>
 
-        <button type="button" onClick={() => goTo("verification")}>
-          Student verification
-        </button>
+        {!verified && (
+          <button
+            type="button"
+            onClick={() => goTo("verification")}
+            className={styles.darkButton}
+          >
+            Back to verification
+          </button>
+        )}
 
         <DeactivateAccount goTo={goTo} />
 
-        <button onClick={() => goTo("dashboard")} className={styles.darkButton}>
-          Back to Dashboard
-        </button>
+        {verified && (
+          <button
+            type="button"
+            onClick={() => goTo("dashboard")}
+            className={styles.darkButton}
+          >
+            Back to Dashboard
+          </button>
+        )}
 
         {/* {showDelete && (
         <div className={styles.overlay} onClick={closeDelete}>

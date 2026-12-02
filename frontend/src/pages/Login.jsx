@@ -23,9 +23,9 @@ export default function Login({ goTo }) {
     setBusy(true);
 
     try {
-      await login(email, password);
+      const user = await login(email, password);
       setError("");
-      goTo("dashboard");
+      goTo(user.account_status === "open" ? "dashboard" : "verification");
     } catch (err) {
       const minutes = Math.ceil(err.retryAfter / 60);
 
