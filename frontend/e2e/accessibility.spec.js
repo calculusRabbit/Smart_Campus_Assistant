@@ -60,6 +60,13 @@ for (const theme of themes) {
       await scan(page, theme + " /professors/:id");
     });
 
+    test("axe scan /groups", async ({ page }) => {
+      await login(page);
+      await openFromMenu(page, "Group Chat");
+      await expect(page.getByRole("log")).toBeVisible();
+      await scan(page, theme + " /groups");
+    });
+
     test("axe scan /profile and /verification", async ({ page }) => {
       await login(page);
       await openFromMenu(page, "Profile");

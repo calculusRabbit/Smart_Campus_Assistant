@@ -375,3 +375,80 @@ export async function getStudentAppointments(studentId) {
   const data = await response.json();
   return data.appointments;
 }
+
+// TODO: no group chat backend yet, so this is placeholder data
+// change these 3 functions to apiFetch() when the backend has it
+// group fields are the same names as the Groups table in the database
+const sampleGroups = [
+  {
+    group_id: 1,
+    group_name: "CS 598 Senior Design",
+    group_description: "Questions and updates for the class",
+    group_type: "class",
+  },
+  {
+    group_id: 2,
+    group_name: "Coding Club",
+    group_description: "Hackathons, projects and study nights",
+    group_type: "club",
+  },
+  {
+    group_id: 3,
+    group_name: "Computer Science Majors",
+    group_description: "Anything about the CS program",
+    group_type: "major",
+  },
+];
+
+// there is no messages table yet, these field names are our idea for it
+const sampleMessages = [
+  {
+    message_id: 1,
+    group_id: 1,
+    username: "student_a",
+    text: "Does anyone know when the poster is due?",
+    sent_at: "2026-11-30T10:15:00",
+  },
+  {
+    message_id: 2,
+    group_id: 1,
+    username: "student_b",
+    text: "I think it was already due, open house is next.",
+    sent_at: "2026-11-30T10:18:00",
+  },
+  {
+    message_id: 3,
+    group_id: 2,
+    username: "student_c",
+    text: "Study night this week, who is coming?",
+    sent_at: "2026-11-29T18:30:00",
+  },
+];
+
+// each group also gets its newest message, for the preview in the chat list
+export async function getGroups() {
+  const groups = [];
+  for (let i = 0; i < sampleGroups.length; i++) {
+    const messages = await getGroupMessages(sampleGroups[i].group_id);
+    const lastMessage = messages[messages.length - 1];
+    groups.push({ ...sampleGroups[i], last_message: lastMessage });
+  }
+  return groups;
+}
+
+export async function getGroupMessages(groupId) {
+  return sampleMessages.filter((message) => message.group_id === groupId);
+}
+
+// new messages are only kept in memory, they are gone after a refresh
+export async function sendGroupMessage(groupId, text) {
+  const message = {
+    message_id: sampleMessages.length + 1,
+    group_id: groupId,
+    username: currentUser.username,
+    text: text,
+    sent_at: new Date().toISOString(),
+  };
+  sampleMessages.push(message);
+  return message;
+}
