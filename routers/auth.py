@@ -3,12 +3,12 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, SecretStr
 
-from auth import DUMMY_HASH, create_session, get_current_user, public_user, verify_password
+from auth import BEARER, DUMMY_HASH, create_session, get_current_user, public_user, verify_password
 from auth_models import DeactivateRequest, LoginRequest, SignupRequest
 from database import get_connection
 from services.auth_service import AuthService
 from services.captcha_service import check_captcha, create_captcha
-from services.rate_limit import limit_captcha, limit_login, limit_signup
+from services.rate_limit import LOGIN_FAILURES, limit_captcha, limit_login, limit_signup
 
 router = APIRouter(tags=["authentication"])
 service = AuthService()
@@ -52,8 +52,7 @@ def delete_me(
     with get_connection() as conn:
         account = conn.execute(
             """
-            SELECT hashed_password FROM Users
-            WHERE username = %s AND deleted_timestamp IS NULL
+            SELECT hashed_password FROM Users WHERE username = %s AND deleted_timestamp IS NULL
             FOR UPDATE""",
             (user["username"],),
         ).fetchone()
@@ -70,14 +69,12 @@ def delete_me(
         conn.execute(
             """
             UPDATE Users
-            SET deleted_timestamp = CURRENT_TIMESTAMP, self_deactivated = TRUE
-            WHERE username = %s
+            SET deleted_timestamp = CURRENT_TIMESTAMP, self_deactivated = TRUE WHERE username = %s
             """,
             (user["username"],),
         )
         conn.execute(
-            """UPDATE Students SET deleted_timestamp = CURRENT_TIMESTAMP
-            WHERE student_id = %s""",
+            """UPDATE Students SET deleted_timestamp = CURRENT_TIMESTAMP WHERE student_id = %s""",
             (user["student_id"],),
         )
         conn.execute(
@@ -108,6 +105,16 @@ class AdminLoginRequest(BaseModel):
 
 @router.post("/admin/login", dependencies=[Depends(limit_login)])
 def admin_login(request: AdminLoginRequest, response: Response) -> dict[str, str]:
+    key = f"admin:{request.username.lower()}"
+    wait = LOGIN_FAILURES.wait_for(key)
+
+    if wait:
+        raise HTTPException(
+            429,
+            "Too many failed attempts. Try again later.",
+            headers={"Retry-After": str(wait)},
+        )
+
     with get_connection() as conn:
         user = conn.execute(
             """
@@ -121,12 +128,13 @@ def admin_login(request: AdminLoginRequest, response: Response) -> dict[str, str
         valid = verify_password(request.password.get_secret_value(), stored_hash)
 
         if not valid or user is None:
-            raise HTTPException(401, "Incorrect admin credentials")
+            LOGIN_FAILURES.hit(key)
+            raise HTTPException(401, "Incorrect credentials")
 
         token = create_session(conn, user["username"])
 
     response.headers["Cache-Control"] = "no-store"
     return {
         "access_token": token,
-        "token_type": "bearer",  # nosec B105 - OAuth token type label (not password/secret)
+        "token_type": BEARER,
     }

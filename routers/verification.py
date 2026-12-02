@@ -20,13 +20,14 @@ from services.institution_service import (
     get_enriched_institution,
     search_institutions,
 )
-from services.rate_limit import limit_institution_search
+from services.rate_limit import MANUAL_LIMIT, limit_institution_search
 from services.verification_service import (
     cancel_otp,
     cancel_studid,
     complete_otp,
     complete_studid,
     flag_state,
+    manual_reason,
     otp_status,
     require_manual,
     school_for,
@@ -169,25 +170,47 @@ def studid_cancel(
     )
 
 
+MAX_DOCUMENT_BYTES = 5 * 1024 * 1024
+
+
+def _limit_manual(student_id: int) -> None:
+    wait = MANUAL_LIMIT.reserve(str(student_id))
+
+    if wait:
+        raise HTTPException(
+            429,
+            "Too many manual verification requests. Please try again later.",
+            headers={"Retry-After": str(wait)},
+        )
+
+
 @router.post("/verification/manual")
 def manual_verification(user: User) -> dict[str, Any]:
+    _limit_manual(user["student_id"])
+
     with get_connection() as conn:
         return require_manual(
             conn,
             user["student_id"],
-            "manual verification requested",
+            manual_reason(conn, user["student_id"], "manual verification requested"),
         )
 
 
 @router.post("/verification/manual/document")
-async def upload_document(
+def upload_document(
     user: User,
     file: Annotated[UploadFile, File()],
 ) -> dict[str, str]:
-    content = await file.read(5 * 1024 * 1024 + 1)
-    await file.close()
+    # a plain (sync) endpoint runs in FastAPI's thread pool, so database work
+    # does not block the event loop
+    _limit_manual(user["student_id"])
 
-    if len(content) > 5 * 1024 * 1024:
+    try:
+        content = file.file.read(MAX_DOCUMENT_BYTES + 1)
+    finally:
+        file.file.close()
+
+    if len(content) > MAX_DOCUMENT_BYTES:
         raise HTTPException(400, "Maximum document size is 5 MiB")
 
     if not content.startswith(b"%PDF-"):
@@ -197,7 +220,7 @@ async def upload_document(
         require_manual(
             conn,
             user["student_id"],
-            "enrollment document submitted",
+            manual_reason(conn, user["student_id"], "enrollment document submitted"),
         )
         review = conn.execute(
             """
@@ -211,17 +234,12 @@ async def upload_document(
         ).fetchone()
 
         if review is None:
-            raise HTTPException(
-                409,
-                "No pending verification available",
-            )
+            raise HTTPException(409, "No pending verification available")
 
         conn.execute(
             """
-            INSERT INTO Authentication_documents (authentication_id, content)
-            VALUES (%s, %s)
-            ON CONFLICT (authentication_id) DO UPDATE
-            SET content = EXCLUDED.content
+            INSERT INTO Authentication_documents (authentication_id, content) VALUES (%s, %s)
+            ON CONFLICT (authentication_id) DO UPDATE SET content = EXCLUDED.content
             """,
             (review["authentication_id"], content),
         )

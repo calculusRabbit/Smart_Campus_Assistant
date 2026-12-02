@@ -79,6 +79,7 @@ services:
       JWT_KEY: ${JWT_KEY:?generate and set in .env}
       HF_TOKEN: ${HF_TOKEN:-}
       RAG_ENABLED: ${RAG_ENABLED:-true}
+      STUDID_LOG_RAW: ${STUDID_LOG_RAW:-}
       FRONTEND_ORIGIN: http://localhost:${FRONTEND_HOST_PORT:-5173}
       SCORECARD_API_KEY: ${SCORECARD_API_KEY:-}
       MAILJET_API_KEY: ${MAILJET_API_KEY:-}

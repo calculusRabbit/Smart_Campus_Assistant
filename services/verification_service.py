@@ -1,5 +1,7 @@
 import hashlib
 import hmac
+import json
+import logging
 import os
 import re
 import secrets
@@ -120,6 +122,33 @@ def school_for(
         raise HTTPException(400, "No institution selected")
 
     return row
+
+
+def manual_reason(
+    conn: Connection[dict[str, Any]],
+    student_id: int,
+    base: str,
+) -> str:
+    # documenting why student is in manual review
+    row = conn.execute(
+        """
+        SELECT f.email, f.reasons, e.affiliations FROM Verification_flags f
+        LEFT JOIN Student_sso_evidence e ON e.student_id = f.student_id 
+            AND e.school_id = f.school_id AND e.expires_at > CURRENT_TIMESTAMP
+        WHERE f.student_id = %s
+        """,
+        (student_id,),
+    ).fetchone()
+
+    if row is None:
+        return base
+
+    if row["affiliations"] is None:
+        sso = "no SSO result"
+    else:
+        sso = "SSO roles: " + (", ".join(row["affiliations"]) or "none")
+
+    return f"{base}; flagged email {row['email']} ({', '.join(row['reasons'])}); {sso}"
 
 
 def require_manual(
@@ -853,6 +882,10 @@ def cancel_otp(user: dict[str, Any]) -> dict[str, bool]:
     return {"cancelled": True}
 
 
+logger = logging.getLogger(__name__)
+
+EMAIL_VALUE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+
 STUDID_DEFAULT_COOLDOWN = 60
 
 # studid allows 20 creations and 240 status checks per minute per IP
@@ -1163,6 +1196,54 @@ def _apply_studid(
     }
 
 
+def _studid_debug_modes() -> set[str]:
+    # STUDID_LOG_RAW: unset/false = off, "log" = backend log, "console" = browser, "both" = both
+    value = os.environ.get("STUDID_LOG_RAW", "").strip().lower()
+
+    if value == "both":
+        return {"log", "console"}
+
+    return {value} & {"log", "console"}
+
+
+def _contains_email(value: Any) -> bool:
+    if isinstance(value, str):
+        return EMAIL_VALUE.fullmatch(value.strip()) is not None
+
+    if isinstance(value, dict):
+        # affiliations like student@school.edu are roles, not email addresses
+        return any(_contains_email(item) for key, item in value.items() if key != "affiliations")
+
+    if isinstance(value, list):
+        return any(_contains_email(item) for item in value)
+
+    return False
+
+
+def _debug_studid_response(
+    user: dict[str, Any],
+    verification_id: UUID,
+    data: dict[str, Any],
+) -> dict[str, Any] | None:
+    # show the whole Studid response when it returns no email
+    # off by default, only to be on in dev/test environment
+
+    modes = _studid_debug_modes()
+
+    if not modes or _contains_email(data):
+        return None
+
+    if "log" in modes:
+        logger.info(
+            "studid raw response (no email) student_id=%s verification_id=%s: %s",
+            user["student_id"],
+            verification_id,
+            json.dumps(data, sort_keys=True, default=str),
+        )
+
+    return data if "console" in modes else None
+
+
 def complete_studid(
     user: dict[str, Any],
     verification_id: UUID,
@@ -1199,6 +1280,8 @@ def complete_studid(
             "pending": True,
             "message": "Waiting for institutional login",
         }
+
+    debug = _debug_studid_response(user, verification_id, data)
 
     if not isinstance(session, dict) or session.get("test") is not False:
         raise HTTPException(
@@ -1252,6 +1335,9 @@ def complete_studid(
                 parsed,
                 matched,
             )
+
+            if debug is not None:
+                result = {**result, "studid_debug": debug}
 
             conn.execute(
                 "DELETE FROM Studid_verifications WHERE student_id = %s",

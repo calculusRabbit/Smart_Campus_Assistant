@@ -446,5 +446,34 @@ class StudidUserLimitTests(unittest.TestCase):
         self.assertIn("Retry-After", caught.exception.headers)
 
 
+class ManualReasonTests(unittest.TestCase):
+    def reason(self, row):
+        manager, conn = connection(row)
+        return service.manual_reason(conn, 1, "manual verification requested")
+
+    def test_plain_reason_without_a_flag(self):
+        self.assertEqual(self.reason(None), "manual verification requested")
+
+    def test_flag_and_sso_roles_are_included(self):
+        text = self.reason(
+            {
+                "email": "jane.doe@example.edu",
+                "reasons": ["first.last-style name"],
+                "affiliations": ["member"],
+            }
+        )
+
+        self.assertIn("jane.doe@example.edu", text)
+        self.assertIn("first.last-style name", text)
+        self.assertIn("SSO roles: member", text)
+
+    def test_missing_sso_is_stated(self):
+        text = self.reason(
+            {"email": "jane.doe@example.edu", "reasons": ["title prefix"], "affiliations": None}
+        )
+
+        self.assertIn("no SSO result", text)
+
+
 if __name__ == "__main__":
     unittest.main()

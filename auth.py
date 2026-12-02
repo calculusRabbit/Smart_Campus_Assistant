@@ -51,6 +51,11 @@ def create_session(
     now = datetime.now(UTC)
     expires_at = now + timedelta(minutes=ACCESS_TOKEN_MINUTES)
 
+    # drop sessions expired for more than 1d to prevent table size from constantly growing
+    conn.execute(
+        "DELETE FROM Auth_sessions WHERE expires_at < CURRENT_TIMESTAMP - INTERVAL '1 day'"
+    )
+
     conn.execute(
         "INSERT INTO Auth_sessions (session_id, username, expires_at) VALUES (%s,%s,%s)",
         (session_id, username, expires_at),

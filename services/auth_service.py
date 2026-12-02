@@ -34,18 +34,31 @@ LOGIN_QUERY = """
 LOGIN_QUERY_FOR_UPDATE = LOGIN_QUERY + "FOR UPDATE OF u, s\n"
 
 
+def _resolve_majors(
+    values: list[str],
+    programs: list[dict[str, Any]],
+) -> tuple[list[str], str | None]:
+    # program values -> stored major names, plus  degree level of the first major
+    options = {program["value"]: program for program in programs}
+
+    if any(value not in options for value in values):
+        raise HTTPException(
+            status_code=400,
+            detail="Please choose majors from this institution's list",
+        )
+
+    majors = [options[value]["label"] for value in values]
+    degree_level = options[values[0]].get("degree_level") if values else None
+
+    return majors, degree_level
+
+
 class AuthService:
     # student signup and login
 
     def signup(self, request: SignupRequest) -> dict:
         institution = get_institution(request.scorecard_id)
-        programs = {program["value"]: program["label"] for program in institution["programs"]}
-
-        if request.program and request.program not in programs:
-            raise HTTPException(
-                status_code=400,
-                detail="Choose a program from this institution's list",
-            )
+        majors, degree_level = _resolve_majors(request.majors, institution["programs"])
 
         password_hash = hash_password(request.password.get_secret_value())
         interests = [interest.lower().strip() for interest in request.interests]
@@ -112,10 +125,10 @@ class AuthService:
                     (
                         student["student_id"],
                         school["school_id"],
-                        request.majors or ([programs[request.program]] if request.program else []),
+                        majors,
                         request.minors,
                         request.is_primary,
-                        request.degree_level,
+                        degree_level,
                     ),
                 )
 
@@ -179,7 +192,7 @@ class AuthService:
 
         return {
             "access_token": token,
-            "token_type": BEARER,  
+            "token_type": BEARER,
             "expires_in": ACCESS_TOKEN_MINUTES * 60,
             "user": public_user(user),
         }

@@ -159,6 +159,7 @@ def get_institution(scorecard_id: int) -> dict[str, Any]:
         options[value] = {
             "value": value,
             "label": label,
+            "degree_level": (credential.get("title") or "").strip()[:50] or None,
         }
 
     return {

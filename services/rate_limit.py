@@ -131,3 +131,6 @@ LOGIN_FAILURES = KeyedLimiter(10, 900)
 # per-student cap, so one account can't use up shared Studid budget
 STUDID_START_LIMIT = KeyedLimiter(5, 600)
 STUDID_CHECK_LIMIT = KeyedLimiter(30, 60)
+
+# manual review requests and document uploads per student
+MANUAL_LIMIT = KeyedLimiter(10, 3600)

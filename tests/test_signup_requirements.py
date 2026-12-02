@@ -17,7 +17,6 @@ def signup_data():
         scorecard_id=1,
         captcha="test",
         is_primary=True,
-        degree_level="Bachelor",
     )
 
 
@@ -86,9 +85,75 @@ def test_optional_subjects_and_nonprimary(signup_data):
 
 @pytest.mark.parametrize(
     "field",
-    ["first_name", "last_name", "email", "dob", "scorecard_id", "is_primary", "degree_level"],
+    ["first_name", "last_name", "email", "dob", "scorecard_id", "is_primary"],
 )
 def test_required_profile_fields(signup_data, field):
     del signup_data[field]
     with pytest.raises(ValidationError):
         SignupRequest(**signup_data)
+
+
+@pytest.mark.parametrize(
+    "username",
+    [
+        "smartcampus",
+        "Smart_Assistant",
+        "campus-assistant",
+        "SM4RT_C4MPUS",
+        "$m@rt_c@mpus",
+        "s_m_a_r_t_c_a_m_p_u_s",
+        "SmartCampusAssistant",
+        "ssmmaarrtt_ccaampus",
+        "support_42",
+    ],
+)
+def test_username_cannot_mix_product_words_or_use_reserved_words(signup_data, username):
+    with pytest.raises(ValidationError):
+        SignupRequest(**(signup_data | {"username": username}))
+
+
+@pytest.mark.parametrize("username", ["smart_cookie", "campus_life", "my_assistant", "assistant_7"])
+def test_one_product_word_is_fine_in_a_username(signup_data, username):
+    SignupRequest(**(signup_data | {"username": username}))
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Admin", "ADMIN Smith", "S Y S T E M", "4dmin", "@dmin", "Administrator", "Notification"]
+    + ["Moderator", "Sm4rt Campus", "Smart-Campus", "\u0430dmin"],
+)
+@pytest.mark.parametrize("field", ["first_name", "last_name"])
+def test_names_cannot_be_reserved_or_product_words(signup_data, field, name):
+    with pytest.raises(ValidationError):
+        SignupRequest(**(signup_data | {field: name}))
+
+
+@pytest.mark.parametrize("name", ["Padmini", "Smart", "Campus", "Assistant", "Sysoev", "Jos\u00e9"])
+@pytest.mark.parametrize("field", ["first_name", "last_name"])
+def test_ordinary_names_are_allowed(signup_data, field, name):
+    SignupRequest(**(signup_data | {field: name}))
+
+
+@pytest.mark.parametrize(
+    ("first", "last"),
+    [("Smart", "Campus"), ("sm4rt", "c@mpus"), ("Campus", "Assist4nt"), ("Smart", "Assistant")],
+)
+def test_first_and_last_name_together_cannot_mix_product_words(signup_data, first, last):
+    with pytest.raises(ValidationError):
+        SignupRequest(**(signup_data | {"first_name": first, "last_name": last}))
+
+
+def test_degree_level_and_program_are_no_longer_accepted_fields(signup_data):
+    for field in ("degree_level", "program"):
+        with pytest.raises(ValidationError):
+            SignupRequest(**(signup_data | {field: "x"}))
+
+
+def test_majors_and_minors_cannot_repeat(signup_data):
+    SignupRequest(**(signup_data | {"majors": ["1107:3", "5202:3"], "minors": ["Music", "Art"]}))
+
+    with pytest.raises(ValidationError):
+        SignupRequest(**(signup_data | {"majors": ["1107:3", "1107:3"]}))
+
+    with pytest.raises(ValidationError):
+        SignupRequest(**(signup_data | {"minors": ["Music", "music"]}))

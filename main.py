@@ -1,3 +1,4 @@
+import logging
 import re
 from typing import Annotated, Any
 
@@ -57,6 +58,9 @@ app.add_middleware(
 )
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s:  %(name)s: %(message)s")
 
 
 # handling all RequestValidationError's

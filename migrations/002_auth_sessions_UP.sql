@@ -16,5 +16,6 @@ CREATE INDEX idx_auth_sessions_username ON Auth_sessions(username);
 -- email and username are case-insensitive
 CREATE UNIQUE INDEX uq_students_email ON Students(lower(email));
 CREATE UNIQUE INDEX uq_users_username ON Users(lower(username));
+CREATE INDEX idx_auth_sessions_expires ON Auth_sessions(expires_at);
 
 COMMIT;

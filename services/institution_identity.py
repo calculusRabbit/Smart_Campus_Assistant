@@ -1,4 +1,5 @@
 import difflib
+import logging
 import os
 import re
 import time
@@ -12,6 +13,8 @@ from fastapi import HTTPException
 
 NINJAS_URL = "https://api.api-ninjas.com/v1/university"
 STUDID_ENTITY_URL = "https://api.studid.io/v2/entities/"
+
+logger = logging.getLogger(__name__)
 
 
 def normalized_name(value: Any) -> str:
@@ -206,9 +209,10 @@ def _search_universities(
     key = os.environ.get("API_NINJAS_API_KEY", "")
 
     if not key:
+        logger.error("API_NINJAS_API_KEY isn't set - institution lookup's disabled")
         raise HTTPException(
             503,
-            "Institution lookup is not configured.",
+            "Institution lookup isn't configured.",
         )
 
     try:
@@ -232,7 +236,19 @@ def _search_universities(
             raise ValueError("Invalid university response")
 
         return tuple(rows)
+    except httpx.HTTPStatusError as exc:
+        # APINinjas returns 400 for a bad/missing key (or premium parameters) or exhausted quotas
+        logger.error(
+            "API Ninjas returned %s: %s",
+            exc.response.status_code,
+            exc.response.text[:200],
+        )
+        raise HTTPException(
+            503,
+            "Institution lookup is temporarily unavailable.",
+        ) from exc
     except (httpx.HTTPError, ValueError) as exc:
+        logger.error("API Ninjas lookup failed: %s", exc)
         raise HTTPException(
             503,
             "Institution lookup is temporarily unavailable.",
