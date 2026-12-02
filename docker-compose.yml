@@ -46,6 +46,18 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ./migrations/009_student_messaging_UP.sql
+        target: /docker-entrypoint-initdb.d/009-student-messaging.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./migrations/010_chat_socket_tickets_UP.sql
+        target: /docker-entrypoint-initdb.d/010-chat-socket-tickets.sql
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 5s

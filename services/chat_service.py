@@ -63,7 +63,7 @@ def require_chat_member(
         )
 
     require_student_at_school(conn, username, row["school_id"])
-    return row
+    return dict(row)
 
 
 def require_group_owner(

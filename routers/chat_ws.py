@@ -13,15 +13,9 @@ from services.chat_socket_auth import (
     ChatSocketAuthenticationError,
     authenticate_chat_socket,
 )
+from services.origin_config import ALLOWED_ORIGINS
 
 router = APIRouter(prefix="/chats", tags=["student messaging"])
-
-ALLOWED_ORIGINS = frozenset(
-    {
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    }
-)
 
 
 @router.websocket("/{conversation_id}/ws")

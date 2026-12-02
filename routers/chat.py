@@ -95,6 +95,9 @@ def create_direct_chat(
             (request.school_id, pair[0], pair[1], username),
         ).fetchone()
 
+        if conversation is None:
+            raise RuntimeError("Database did not return the created conversation.")
+
         conversation_id = conversation["conversation_id"]
 
         for member in (username, recipient):
@@ -144,6 +147,9 @@ def create_group_chat(
             """,
             (request.school_id, name, username),
         ).fetchone()
+
+        if conversation is None:
+            raise RuntimeError("Database did not return the created conversation.")
 
         conversation_id = conversation["conversation_id"]
 

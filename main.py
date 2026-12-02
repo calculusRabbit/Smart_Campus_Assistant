@@ -29,6 +29,7 @@ from services.appointments import router as appointments_router
 from services.event_recommender import get_recommender, profile_to_text
 from services.interest_expansion import extract_event_interests
 from services.ml.router import router as ml_router
+from services.origin_config import ALLOWED_ORIGINS
 from services.rag.config import RAG_ENABLED
 from services.recommendation_service import RecommendationService
 
@@ -51,7 +52,7 @@ app.include_router(chat_ws_router)
 # let the react app (vite runs on 5173) call this backend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=list(ALLOWED_ORIGINS),
     allow_methods=["*"],
     allow_headers=["*"],
 )
