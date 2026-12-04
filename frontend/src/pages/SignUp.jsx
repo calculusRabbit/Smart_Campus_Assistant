@@ -2,9 +2,11 @@ import { useState } from "react";
 import { signup, login } from "../api";
 import Captcha from "../components/Captcha";
 import InstitutionPicker from "../components/InstitutionPicker";
+import PasswordChecklist from "../components/PasswordChecklist";
 import ThemeToggle from "../components/ThemeToggle";
 import { APP_NAME } from "../config";
 import { interestOptions, MAX_TAG_WORDS } from "../interests";
+import { passwordIsStrong } from "../passwordRules";
 import styles from "./Auth.module.css";
 
 export default function SignUp({ goTo }) {
@@ -66,6 +68,11 @@ export default function SignUp({ goTo }) {
 
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
+      return;
+    }
+
+    if (!passwordIsStrong(password)) {
+      setError("Password does not meet all the rules below the password box.");
       return;
     }
 
@@ -258,6 +265,7 @@ export default function SignUp({ goTo }) {
             onChange={(e) => setPassword(e.target.value)}
             required
           />
+          <PasswordChecklist password={password} />
 
           <input
             className={styles.input}
