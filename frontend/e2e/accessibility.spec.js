@@ -41,6 +41,20 @@ for (const theme of themes) {
       await scan(page, theme + " /signup");
     });
 
+    test("axe scan /forgot-password and /reset-password", async ({ page }) => {
+      await page.goto("/forgot-password");
+      await expect(
+        page.getByRole("heading", { name: "Reset password" }),
+      ).toBeVisible();
+      await scan(page, theme + " /forgot-password");
+
+      await page.goto("/reset-password#token=not-a-real-token");
+      await expect(
+        page.getByRole("heading", { name: "Choose a new password" }),
+      ).toBeVisible();
+      await scan(page, theme + " /reset-password");
+    });
+
     test("axe scan /dashboard", async ({ page }) => {
       await login(page);
       await expect(page).toHaveURL("/dashboard");
