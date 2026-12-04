@@ -1,9 +1,9 @@
 """review manual verifications through the API (no admin page yet)
 #
     python -m scripts.review list
-    python -m scripts.review document 12 enrollment.pdf
-    python -m scripts.review approve 12 "optional note for the student"
-    python -m scripts.review deny 12 "reason shown to the student"
+    python -m scripts.review document <submission_id>
+    python -m scripts.review approve <id> "optional note for the student"
+    python -m scripts.review deny <id> "reason shown to the student"
 
 Set API_URL (default http://localhost:8000) and ADMIN_USERNAME
 """
