@@ -4,6 +4,10 @@
 test:
 	docker compose run --rm backend sh -c "pip install -q pytest pytest-cov && python -m pytest -q --cov=main --cov=database --cov=services --cov-report=term --cov-fail-under=60"
 
+# frontend unit tests with vitest (no docker needed)
+unit:
+	cd frontend && npm test
+
 # the seed gives every student a random status, so set the two the e2e tests need
 # (open = verified student, pending = not verified yet). needs docker and the seeded db
 e2e-prepare:
@@ -13,4 +17,4 @@ e2e-prepare:
 e2e: e2e-prepare
 	cd frontend && npm run e2e
 
-.PHONY: test e2e e2e-prepare
+.PHONY: test unit e2e e2e-prepare
