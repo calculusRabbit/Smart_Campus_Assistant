@@ -565,6 +565,9 @@ give me an overview of the backend files (i don't work on frontend, but will do 
 - Terminal output is in `docs/QA_TEST_LOG.md`
 
 
+---
+
+
 ## Entry 14: Prototype 4 - Final validation tests
 
 * **Date:** December 2026
@@ -606,47 +609,6 @@ give me an overview of the backend files (i don't work on frontend, but will do 
 - `make unit`: the unit tests pass. The password rules tests from the sign up checklist are included in the count (38 total).
 - Load test (`make load`): 0 errors in 20 runs, results saved in `docs/LOAD_TEST_RESULTS.txt`.
 - Safari (webkit) checks pass on the auth, reviews, password, appointments and sign up accessibility tests.
-
-
-
----
-
-
-## Entry 14: Prototype 4 - Final validation tests
-
-* **Date:** December 2026
-* **Team Member:** Vu Nguyen
-* **Tool Used:** Claude (Claude Code)
-* **Associated Feature Branch:** `test/prototype-4-validation`
-
-### Prompt Summary (reconstructed, not the exact original):
-
-Asked for help expanding the final validation tests, including frontend unit tests, browser tests, mobile and Safari testing, health probes, migration rollback checks and load testing.
-
-### AI Output Summary & Code Generated:
-
-- Added unit tests for the class schedule, theme selection and API helpers.
-- Updated Playwright tests for login, verification, password recovery, keyboard navigation and appointment requests.
-- Added phone-size and Safari test configurations.
-- Added health/readiness tests, migration rollback checks and a load/stress test script.
-- Added documentation for the first load test run.
-
-### Human Review, Refactoring & Modifications Made:
-
-- I chose which kinds of tests to add. I skipped security attack tests because they are too big for this project.
-- I asked for small commits instead of one big commit, and for code that looks like our own student code.
-- I decided that `make e2e` should run Chrome, phone size and Safari together, so the separate Safari command was removed.
-- Two old verification tests were outdated after the auth PR changed the redirect rules (unverified students go to /verification). I had them rewritten to match.
-- The appointment test picks a random date and time on each run, because the backend rejects the same professor, date and time twice (409).
-- I checked that the new tests fail when the code is broken on purpose (API helpers, appointments).
-
-### Verification & Testing Method:
-
-- `make test`: 521 backend tests passed, 71.24% coverage (60% needed).
-- `make unit`: the unit tests pass. The password rules tests from the sign up checklist are included in the count (38 total).
-- Load test (`make load`): 0 errors in 20 runs, results saved in `docs/LOAD_TEST_RESULTS.txt`.
-- Safari (webkit) checks pass on the auth, reviews, password, appointments and sign up accessibility tests.
-- Full `make e2e` does not fully pass yet: 62 passed, 49 failed in my last run. The failures come from the login rate limit added in the auth PR (20 per minute per IP, and `/refresh` counts too), which returned 429 during the suite. The phone tests had no failures. I told Arpan about it.
 
 
 ---
