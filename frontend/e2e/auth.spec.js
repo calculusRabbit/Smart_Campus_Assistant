@@ -50,10 +50,18 @@ test("profile page has the deactivate form with password and captcha", async ({
   await expect(page.locator("altcha-widget")).toBeVisible();
 });
 
-test("student verification page opens from the profile", async ({ page }) => {
+test("verified student cannot open the verification page", async ({ page }) => {
   await login(page);
-  await openFromMenu(page, "Profile");
-  await page.getByRole("button", { name: "Student verification" }).click();
+  await expect(page).toHaveURL("/dashboard");
+
+  await page.goto("/verification");
+  await expect(page).toHaveURL("/dashboard");
+});
+
+test("not verified student is sent to the verification page", async ({
+  page,
+}) => {
+  await login(page, PENDING);
 
   await expect(page).toHaveURL("/verification");
   await expect(
@@ -63,10 +71,8 @@ test("student verification page opens from the profile", async ({ page }) => {
 
 test("not verified student cannot open reviews", async ({ page }) => {
   await login(page, PENDING);
-  await expect(page).toHaveURL("/dashboard");
+  await expect(page).toHaveURL("/verification");
 
-  await openFromMenu(page, "Reviews");
-  await expect(
-    page.getByText("Student verification is required"),
-  ).toBeVisible();
+  await page.goto("/reviews");
+  await expect(page).toHaveURL("/verification");
 });
