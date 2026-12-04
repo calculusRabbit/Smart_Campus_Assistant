@@ -11,6 +11,16 @@ export default defineConfig({
     // no fade animations while testing, axe can scan a color in the middle of a fade
     reducedMotion: "reduce",
   },
+  projects: [
+    // all the normal tests at desktop size
+    { name: "desktop", testIgnore: /phone\.spec\.js/ },
+    // the phone tests at the size of a small phone
+    {
+      name: "phone",
+      testMatch: /phone\.spec\.js/,
+      use: { viewport: { width: 375, height: 812 } },
+    },
+  ],
   // start the vite dev server for us (or reuse it if it is already running)
   webServer: {
     command: "npm run dev",
