@@ -4,7 +4,7 @@
 export const THEMES = [
   { id: "light", label: "Light" },
   { id: "dark", label: "Dark" },
-  { id: "colorblind", label: "Color-blind" },
+  { id: "colorblind", label: "Color-safe" },
 ];
 
 export function getTheme() {

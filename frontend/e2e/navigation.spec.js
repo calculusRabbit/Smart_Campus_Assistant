@@ -2,7 +2,13 @@ import { test, expect } from "@playwright/test";
 import { login, openFromMenu } from "./helpers";
 
 test("logged out user is sent to the login page", async ({ page }) => {
-  for (const url of ["/dashboard", "/profile", "/reviews", "/verification"]) {
+  for (const url of [
+    "/dashboard",
+    "/profile",
+    "/reviews",
+    "/groups",
+    "/verification",
+  ]) {
     await page.goto(url);
     await expect(page).toHaveURL("/login");
   }
@@ -58,6 +64,29 @@ test("dropdown opens each page with its own url", async ({ page }) => {
   await expect(page).toHaveURL("/dashboard");
 });
 
+test("group chat shows a message after sending it", async ({ page }) => {
+  await login(page);
+  await openFromMenu(page, "Group Chat");
+  await expect(page).toHaveURL("/groups");
+
+  await page.getByRole("textbox", { name: "Message" }).fill("hello everyone");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("log")).toContainText("hello everyone");
+  // the chat list shows it too
+  await expect(page.getByRole("button", { name: /CS 598/ })).toContainText(
+    "You: hello everyone",
+  );
+});
+
+test("group chat search filters the list", async ({ page }) => {
+  await login(page);
+  await openFromMenu(page, "Group Chat");
+
+  await page.getByRole("searchbox", { name: "Search groups" }).fill("coding");
+  await expect(page.getByRole("button", { name: /Coding Club/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /CS 598/ })).toBeHidden();
+});
+
 test("browser back button goes to the page before", async ({ page }) => {
   await login(page);
   await openFromMenu(page, "Profile");
@@ -67,12 +96,12 @@ test("browser back button goes to the page before", async ({ page }) => {
   await expect(page).toHaveURL("/dashboard");
 });
 
-// the token is only kept in memory (on purpose, safer), so refresh = logged out
-test("refresh logs you out and sends you to login", async ({ page }) => {
+// the login survives a reload (HttpOnly refresh cookie), so we stay on the same page
+test("refresh keeps you logged in", async ({ page }) => {
   await login(page);
   await openFromMenu(page, "Profile");
   await page.reload();
-  await expect(page).toHaveURL("/login");
+  await expect(page).toHaveURL("/profile");
 });
 
 test("unknown url shows the 404 page", async ({ page }) => {

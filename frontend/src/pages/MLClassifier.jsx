@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { predictEvent } from "../api";
 import NavBar from "../components/NavBar";
 import styles from "./MLClassifier.module.css";
 
@@ -16,17 +17,7 @@ export default function MLClassifier({ goTo }) {
     setLoading(true);
 
     try {
-      const response = await fetch("http://localhost:8000/ml/predict-event", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, description }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`API request failed: ${response.status}`);
-      }
-
-      setResult(await response.json());
+      setResult(await predictEvent(title, description));
     } catch {
       setError("Unable to connect to the ML prediction service.");
     } finally {

@@ -1,3 +1,4 @@
+import logging
 import re
 from typing import Annotated, Any
 
@@ -53,11 +54,16 @@ app.include_router(chat_ws_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(ALLOWED_ORIGINS),
+    allow_credentials=True,  # needed for HttpOnly refresh cookie
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Retry-After"],
 )
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s:  %(name)s: %(message)s")
 
 
 # handling all RequestValidationError's
@@ -71,7 +77,7 @@ async def validation_error_handler(_request: Request, exc: RequestValidationErro
             "detail": [
                 {
                     "loc": list(error["loc"]),
-                    "msg": error["msg"],
+                    "msg": error["msg"].removeprefix("Value error, "),
                     "type": error["type"],
                 }
                 for error in exc.errors()

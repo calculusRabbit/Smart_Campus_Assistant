@@ -23,7 +23,34 @@ export async function refreshUser() {
   return currentUser;
 }
 
-export async function apiFetch(path, options = {}) {
+let refreshing = null;
+
+// trade HttpOnly refresh cookie for a new access token
+// also used on page load, so a refresh keeps you logged in (concurrent callers share one request)
+export function restoreSession() {
+  if (refreshing === null) {
+    refreshing = fetch(BASE_URL + "/refresh", {
+      method: "POST",
+      credentials: "include",
+    })
+      .then(async (response) => {
+        if (!response.ok) return null;
+
+        const data = await response.json();
+        accessToken = data.access_token;
+        currentUser = data.user;
+        return currentUser;
+      })
+      .catch(() => null)
+      .finally(() => {
+        refreshing = null;
+      });
+  }
+
+  return refreshing;
+}
+
+export async function apiFetch(path, options = {}, retried = false) {
   const headers = new Headers(options.headers);
   const requestToken = accessToken;
 
@@ -32,19 +59,23 @@ export async function apiFetch(path, options = {}) {
   }
 
   const response = await fetch(BASE_URL + path, {
+    credentials: "include",
     ...options,
     headers,
   });
 
   if (!response.ok) {
-    if (
-      response.status === 401 &&
-      requestToken !== null &&
-      accessToken === requestToken
-    ) {
-      accessToken = null;
-      currentUser = null;
-      window.dispatchEvent(new Event("auth-expired"));
+    if (response.status === 401 && requestToken !== null) {
+      // 15 minute access token expired: renew it once, then retry the request
+      if (!retried && (await restoreSession()) !== null) {
+        return apiFetch(path, options, true);
+      }
+
+      if (accessToken === requestToken) {
+        accessToken = null;
+        currentUser = null;
+        window.dispatchEvent(new Event("auth-expired"));
+      }
     }
 
     const body = await response.json().catch(() => null);
@@ -61,17 +92,28 @@ export async function apiFetch(path, options = {}) {
         .join("; ");
     }
 
-    throw new Error(message);
+    const error = new Error(message);
+    error.status = response.status;
+
+    const retryAfter = Number(response.headers.get("Retry-After"));
+
+    error.retryAfter = Number.isFinite(retryAfter) ? retryAfter : 0;
+
+    throw error;
   }
 
   return response;
 }
 
-export async function login(email, password) {
+export async function login(username, password, captcha) {
   const response = await apiFetch("/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({
+      username,
+      password,
+      ...(captcha ? { captcha } : {}),
+    }),
   });
 
   const data = await response.json();
@@ -113,6 +155,36 @@ export async function deleteAccount(password, captcha) {
   window.dispatchEvent(new Event("auth-expired"));
 
   return { message: "Account deactivated successfully." };
+}
+
+export async function requestPasswordReset(username, captcha) {
+  const response = await apiFetch("/password-reset/request", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, captcha }),
+  });
+  const data = await response.json();
+
+  return data.message;
+}
+
+export async function resetPassword(token, newPassword) {
+  await apiFetch("/password-reset/confirm", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, new_password: newPassword }),
+  });
+}
+
+export async function changePassword(currentPassword, newPassword) {
+  await apiFetch("/me/password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+    }),
+  });
 }
 
 export async function getEvents() {
@@ -196,6 +268,16 @@ export async function sendChat(message) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ message }),
   });
+  return response.json();
+}
+
+export async function predictEvent(title, description) {
+  const response = await apiFetch("/ml/predict-event", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title, description }),
+  });
+
   return response.json();
 }
 
@@ -374,4 +456,81 @@ export async function getStudentAppointments(studentId) {
 
   const data = await response.json();
   return data.appointments;
+}
+
+// TODO: no group chat backend yet, so this is placeholder data
+// change these 3 functions to apiFetch() when the backend has it
+// group fields are the same names as the Groups table in the database
+const sampleGroups = [
+  {
+    group_id: 1,
+    group_name: "CS 598 Senior Design",
+    group_description: "Questions and updates for the class",
+    group_type: "class",
+  },
+  {
+    group_id: 2,
+    group_name: "Coding Club",
+    group_description: "Hackathons, projects and study nights",
+    group_type: "club",
+  },
+  {
+    group_id: 3,
+    group_name: "Computer Science Majors",
+    group_description: "Anything about the CS program",
+    group_type: "major",
+  },
+];
+
+// there is no messages table yet, these field names are our idea for it
+const sampleMessages = [
+  {
+    message_id: 1,
+    group_id: 1,
+    username: "student_a",
+    text: "Does anyone know when the poster is due?",
+    sent_at: "2026-11-30T10:15:00",
+  },
+  {
+    message_id: 2,
+    group_id: 1,
+    username: "student_b",
+    text: "I think it was already due, open house is next.",
+    sent_at: "2026-11-30T10:18:00",
+  },
+  {
+    message_id: 3,
+    group_id: 2,
+    username: "student_c",
+    text: "Study night this week, who is coming?",
+    sent_at: "2026-11-29T18:30:00",
+  },
+];
+
+// each group also gets its newest message, for the preview in the chat list
+export async function getGroups() {
+  const groups = [];
+  for (let i = 0; i < sampleGroups.length; i++) {
+    const messages = await getGroupMessages(sampleGroups[i].group_id);
+    const lastMessage = messages[messages.length - 1];
+    groups.push({ ...sampleGroups[i], last_message: lastMessage });
+  }
+  return groups;
+}
+
+export async function getGroupMessages(groupId) {
+  return sampleMessages.filter((message) => message.group_id === groupId);
+}
+
+// new messages are only kept in memory, they are gone after a refresh
+export async function sendGroupMessage(groupId, text) {
+  const message = {
+    message_id: sampleMessages.length + 1,
+    group_id: groupId,
+    username: currentUser.username,
+    text: text,
+    sent_at: new Date().toISOString(),
+  };
+  sampleMessages.push(message);
+  return message;
 }

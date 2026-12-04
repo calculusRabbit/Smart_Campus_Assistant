@@ -76,10 +76,10 @@ jobs:
         run: mypy
 
       - name: Check cognitive complexity
-        run: complexipy main.py models.py services --max-complexity-allowed 15
+        run: complexipy main.py models.py services routers --max-complexity-allowed 15
 
       - name: Static security analysis
-        run: bandit -r main.py models.py services -x services/rag/tests,services/rag/data,services/ml/test_*.py
+        run: bandit -r main.py models.py services routers auth.py auth_models.py -x services/rag/tests,services/rag/data,services/ml/test_*.py
 
       - name: Audit Python dependencies
         run: |
@@ -96,7 +96,7 @@ jobs:
             -h "$POSTGRES_HOST" \
             -U "$POSTGRES_USER" \
             -d "$POSTGRES_DB" \
-            -f sca_database_v0.4.1.sql
+            -f migrations/001_initial_UP.sql
 
           psql -v ON_ERROR_STOP=1 \
             -h "$POSTGRES_HOST" \
@@ -108,25 +108,37 @@ jobs:
             -h "$POSTGRES_HOST" \
             -U "$POSTGRES_USER" \
             -d "$POSTGRES_DB" \
-            -f migrations/003_verification_UP.sql
+            -f migrations/003_professor_appointments_UP.sql
 
           psql -v ON_ERROR_STOP=1 \
             -h "$POSTGRES_HOST" \
             -U "$POSTGRES_USER" \
             -d "$POSTGRES_DB" \
-            -f migrations/002_professor_appointments_up.sql
+            -f migrations/004_verification_UP.sql
 
           psql -v ON_ERROR_STOP=1 \
             -h "$POSTGRES_HOST" \
             -U "$POSTGRES_USER" \
             -d "$POSTGRES_DB" \
-            -f migrations/004_student_profile_UP.sql
+            -f migrations/005_student_profile_UP.sql
           
           psql -v ON_ERROR_STOP=1 \
             -h "$POSTGRES_HOST" \
             -U "$POSTGRES_USER" \
             -d "$POSTGRES_DB" \
-            -f migrations/005_studid_UP.sql
+            -f migrations/006_studid_UP.sql
+          
+          psql -v ON_ERROR_STOP=1 \
+            -h "$POSTGRES_HOST" \
+            -U "$POSTGRES_USER" \
+            -d "$POSTGRES_DB" \
+            -f migrations/007_verification_binding_UP.sql  
+          
+          psql -v ON_ERROR_STOP=1 \
+            -h "$POSTGRES_HOST" \
+            -U "$POSTGRES_USER" \
+            -d "$POSTGRES_DB" \
+            -f migrations/008_verification_flags_UP.sql
 
           psql -v ON_ERROR_STOP=1 \
             -h "$POSTGRES_HOST" \
@@ -195,6 +207,9 @@ jobs:
 
       - name: Lint frontend
         run: npm run lint
+
+      - name: Check frontend formatting
+        run: npm run format:check
 
       - name: Build frontend
         run: npm run build

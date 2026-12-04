@@ -14,8 +14,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@fontsource/atkinson-hyperlegible": "^5.3.0",
-    "@fontsource/bitter": "^5.3.0",
+    "@fontsource/roboto-mono": "^5.3.0",
     "@fullcalendar/core": "^6.1.22",
     "@fullcalendar/react": "^6.1.22",
     "@fullcalendar/timegrid": "^6.1.22",

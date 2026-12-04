@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { createAppointment, getStudentAppointments, getUser } from "../api";
+import {
+  apiFetch,
+  createAppointment,
+  getStudentAppointments,
+  getUser,
+} from "../api";
 import NavBar from "../components/NavBar";
 import styles from "./Appointments.module.css";
 
@@ -32,12 +37,7 @@ export default function Appointments({ goTo }) {
   useEffect(() => {
     async function loadProfessors() {
       try {
-        const response = await fetch("http://localhost:8000/professors");
-
-        if (!response.ok) {
-          throw new Error("Could not load professors.");
-        }
-
+        const response = await apiFetch("/professors");
         const data = await response.json();
         setProfessors(data.professors || []);
       } catch (err) {

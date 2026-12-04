@@ -102,3 +102,13 @@ def authenticated_student(student_user):
     finally:
         app.dependency_overrides.clear()
         app.dependency_overrides.update(previous)
+
+
+@pytest.fixture(autouse=True)
+def reset_verification_limits():
+    from services import rate_limit
+
+    for limiter in (rate_limit.OTP_STUDENT_LIMIT, rate_limit.OTP_RECIPIENT_LIMIT):
+        limiter._hits.clear()
+
+    yield

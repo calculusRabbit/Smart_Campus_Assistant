@@ -32,10 +32,15 @@ python_version = "3.12"
 files = [
     "main.py",
     "models.py",
-    "services/recommendation_service.py",
-  #  "services/rag",
+    "services/",
+    "routers/",
+    "scripts/",
+    "database.py",
+    "auth_models.py"
 ]
 exclude = [
+    "^services/rag/",
+    "^services/ml/",
     "^services/rag/tests/",
     "^services/rag/data/",
 ]
