@@ -8,6 +8,10 @@ test:
 unit:
 	cd frontend && npm test
 
+# load and stress test with ab (needs the backend running), saves docs/LOAD_TEST_RESULTS.txt
+load:
+	./tests/load/load_test.sh
+
 # the seed gives every student a random status, so set the two the e2e tests need
 # (open = verified student, pending = not verified yet). needs docker and the seeded db
 e2e-prepare:
@@ -17,4 +21,4 @@ e2e-prepare:
 e2e: e2e-prepare
 	cd frontend && npm run e2e
 
-.PHONY: test unit e2e e2e-prepare
+.PHONY: test unit load e2e e2e-prepare
