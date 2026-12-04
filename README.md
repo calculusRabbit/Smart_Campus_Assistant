@@ -174,6 +174,9 @@ Set a local database password and configure the following values as needed:
 | `FRONTEND_HOST_PORT` | Frontend host port | `5173` |
 | `RAG_ENABLED` | Enable the RAG chat fallback | `true` |
 | `HF_TOKEN` | Optional Hugging Face access token | Leave empty unless needed |
+| `RMP_CACHE_SECONDS` | In-memory cache time for live RateMyProfessors lookups | `600` |
+| `RMP_TIMEOUT_SECONDS` | Longest wait for RateMyProfessors per request | `20` |
+| `RMP_MAX_FANOUT` | Instructors checked on an unscoped keyword search | `25` |
 
 Compose also accepts `DB_MEMORY_LIMIT`, `BACKEND_MEMORY_LIMIT`, and `FRONTEND_MEMORY_LIMIT` for container resource limits. The `APP_ENV` setting authorizes synthetic database seeding when explicitly set to `development` or `test`.
 
@@ -335,6 +338,11 @@ Model files are stored in `services/ml/models/`. The category training script is
 | POST | `/ml/predict-event` | Predict categories for an event title and description |
 | POST | `/appointments` | Submit a professor appointment request |
 | GET | `/students/{student_id}/appointments` | List a student's appointment requests |
+| GET | `/reviews` | App and RateMyProfessors reviews; sort, filter, search and scoring options |
+| GET | `/reviews/search` | Find professors, courses, dining and resources to review |
+| GET | `/reviews/compare` | Side-by-side professor stats, optionally for one course |
+| POST | `/reviews` | Post a review (professor, dining or resource) |
+| POST | `/reviews/{review_id}/vote` | Upvote, downvote or clear a vote |
 
 Example requests:
 

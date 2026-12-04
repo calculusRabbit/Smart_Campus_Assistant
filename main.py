@@ -25,6 +25,7 @@ from models import ChatRequest, RecommendationRequest, StudentInterestsRequest
 from routers.auth import router as auth_router
 from routers.chat import router as chat_router
 from routers.chat_ws import router as chat_ws_router
+from routers.reviews import router as reviews_router
 from routers.verification import router as verification_router
 from services.appointments import router as appointments_router
 from services.event_recommender import get_recommender, profile_to_text
@@ -49,6 +50,7 @@ app.include_router(auth_router)
 app.include_router(verification_router)
 app.include_router(chat_router)
 app.include_router(chat_ws_router)
+app.include_router(reviews_router)
 
 # let the react app (vite runs on 5173) call this backend
 app.add_middleware(
