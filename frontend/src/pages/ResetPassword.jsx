@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { resetPassword } from "../api";
-import shockerImage from "../assets/images/wsu-shocker.png";
 import styles from "./Auth.module.css";
 
 export default function ResetPassword({ goTo }) {
@@ -40,7 +39,6 @@ export default function ResetPassword({ goTo }) {
   return (
     <div className={styles.page}>
       <div className={styles.card}>
-        <img className={styles.logo} src={shockerImage} alt="WSU Shocker" />
         <h2 className={styles.title}>Choose a new password</h2>
 
         {!token && (

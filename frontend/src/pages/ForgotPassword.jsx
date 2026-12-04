@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { requestPasswordReset } from "../api";
 import Captcha from "../components/Captcha";
-import shockerImage from "../assets/images/wsu-shocker.png";
 import styles from "./Auth.module.css";
 
 export default function ForgotPassword({ goTo }) {
@@ -35,7 +34,6 @@ export default function ForgotPassword({ goTo }) {
   return (
     <div className={styles.page}>
       <div className={styles.card}>
-        <img className={styles.logo} src={shockerImage} alt="WSU Shocker" />
         <h2 className={styles.title}>Reset password</h2>
         <p className={styles.subtitle}>
           We email a reset link to the verified .edu address on your account.
