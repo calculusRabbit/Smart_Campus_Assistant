@@ -14,17 +14,17 @@ load:
 
 # the seed gives every student a random status, so set the two the e2e tests need
 # (open = verified student, pending = not verified yet). needs docker and the seeded db
+# the backend also runs with COOKIE_SECURE=false here, because webkit (safari) refuses
+# Secure cookies on plain http. restarting it also clears the login rate limit counter
 e2e-prepare:
+	COOKIE_SECURE=false docker compose up -d --force-recreate backend
+	until curl -sf http://127.0.0.1:8000/health > /dev/null; do sleep 1; done
 	docker compose exec -T db psql -U smartcampus -d smart_campus -c "UPDATE students SET account_status='open' WHERE username='test_student2'; UPDATE students SET account_status='pending' WHERE username='test_student4';"
 
-# frontend e2e tests with playwright (backend + seeded db must be running)
+# all the frontend e2e tests with playwright: chrome, phone size and safari (webkit)
+# first time only: cd frontend && npx playwright install webkit
+# (backend + seeded db must be running)
 e2e: e2e-prepare
 	cd frontend && npm run e2e
 
-# same e2e tests in webkit (safari's engine). first time: cd frontend && npx playwright install webkit
-# webkit refuses Secure cookies on plain http, so start the backend like this first:
-#   COOKIE_SECURE=false docker compose up -d backend
-e2e-safari: e2e-prepare
-	cd frontend && npm run e2e:safari
-
-.PHONY: test unit load e2e e2e-safari e2e-prepare
+.PHONY: test unit load e2e e2e-prepare

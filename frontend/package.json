@@ -12,8 +12,7 @@
     "format": "prettier --write .",
     "typecheck": "echo 'no typescript in the frontend, nothing to type check'",
     "test": "vitest run",
-    "e2e": "playwright test --project=desktop --project=phone",
-    "e2e:safari": "playwright test --project=safari"
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource/roboto-mono": "^5.3.0",
