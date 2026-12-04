@@ -822,9 +822,8 @@ def add_chats(cur) -> None:
                         (group, random.choice(names), f"Test group message {index}",
                          now - timedelta(minutes=(count - index) * random.randint(3, 60))))
         first, second = sorted(names[:2])
-        direct = insert(cur, "INSERT INTO chat_conversations (school_id, conversation_type, "
-                        "direct_user1, direct_user2, created_by) VALUES (%s,'direct',%s,%s,%s) "
-                        "RETURNING conversation_id", (school_id, first, second, first))
+        direct = insert(cur, "INSERT INTO chat_conversations (school_id, conversation_type, direct_user_1, direct_user_2, created_by) " \
+        "VALUES (%s,'direct',%s,%s,%s) RETURNING conversation_id", (school_id, first, second, first))
         for name in (first, second):
             cur.execute("INSERT INTO chat_members (conversation_id, username) VALUES (%s,%s)",
                         (direct, name))
