@@ -23,11 +23,14 @@ from database import (
 )
 from models import ChatRequest, RecommendationRequest, StudentInterestsRequest
 from routers.auth import router as auth_router
+from routers.chat import router as chat_router
+from routers.chat_ws import router as chat_ws_router
 from routers.verification import router as verification_router
 from services.appointments import router as appointments_router
 from services.event_recommender import get_recommender, profile_to_text
 from services.interest_expansion import extract_event_interests
 from services.ml.router import router as ml_router
+from services.origin_config import ALLOWED_ORIGINS
 from services.rag.config import RAG_ENABLED
 from services.recommendation_service import RecommendationService
 
@@ -44,14 +47,13 @@ app.include_router(appointments_router)
 
 app.include_router(auth_router)
 app.include_router(verification_router)
+app.include_router(chat_router)
+app.include_router(chat_ws_router)
 
 # let the react app (vite runs on 5173) call this backend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=list(ALLOWED_ORIGINS),
     allow_credentials=True,  # needed for HttpOnly refresh cookie
     allow_methods=["*"],
     allow_headers=["*"],

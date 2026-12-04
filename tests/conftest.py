@@ -13,17 +13,35 @@ def client():
 
 @pytest.fixture
 def keep_interests():
-    # the tests save interests for student 1, so put the old value back after
-    rows = fetch_all("SELECT interests FROM students WHERE student_id = 1")
-    old_interests = rows[0]["interests"]
+    # Preserve the seeded student's original state.
+    rows = fetch_all(
+        "SELECT interests, account_status, deleted_timestamp FROM students WHERE student_id = 1"
+    )
+    assert rows, "The test database must contain student ID 1"
+    original = rows[0]
 
-    yield 1
+    # Ensure the student is eligible for interests operations.
+    with get_connection() as connection:
+        connection.execute(
+            "UPDATE students SET account_status = 'open', "
+            "deleted_timestamp = NULL WHERE student_id = 1"
+        )
 
-    connection = get_connection()
-    cursor = connection.cursor()
-    cursor.execute("UPDATE students SET interests = %s WHERE student_id = 1", (old_interests,))
-    connection.commit()
-    connection.close()
+    try:
+        yield 1
+    finally:
+        # Restore the original state even if the test fails.
+        with get_connection() as connection:
+            connection.execute(
+                "UPDATE students SET interests = %s, "
+                "account_status = %s, deleted_timestamp = %s "
+                "WHERE student_id = 1",
+                (
+                    original["interests"],
+                    original["account_status"],
+                    original["deleted_timestamp"],
+                ),
+            )
 
 
 @pytest.fixture
