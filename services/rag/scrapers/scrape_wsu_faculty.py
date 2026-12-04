@@ -3,7 +3,7 @@
 from urllib.parse import urljoin
 
 import requests
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 FACULTY_URL = "https://www.wichita.edu/academics/engineering/SoC/faculty-staff.php"
 
@@ -25,8 +25,8 @@ DEPARTMENT_URLS = {
 
 
 def extract_faculty_card(
-    card, department: str = 'School of Computing', source_url: str = FACULTY_URL
-) -> dict | None:
+    card: Tag, department: str = 'School of Computing', source_url: str = FACULTY_URL
+) -> dict[str, str] | None:
     """Extract faculty details from one profile card."""
     name_element = card.select_one(".profile-name")
     title_element = card.select_one(".profile-display-profile_title")
@@ -36,13 +36,19 @@ def extract_faculty_card(
 
     name = name_element.get_text(" ", strip=True) if name_element else ""
     title = title_element.get_text(" ", strip=True) if title_element else ""
+    email_href = email_element.get("href") if email_element else None
     email = (
-        email_element.get("href", "").removeprefix("mailto:").strip().lower()
-        if email_element
+        email_href.removeprefix("mailto:").strip().lower()
+        if isinstance(email_href, str)
         else ""
     )
     phone = phone_element.get_text(" ", strip=True) if phone_element else ""
-    profile_url = urljoin(source_url, profile_element.get("href", "")) if profile_element else ""
+    profile_href = profile_element.get("href") if profile_element else None
+    profile_url = (
+        urljoin(source_url, profile_href)
+        if isinstance(profile_href, str)
+        else ""
+    )
 
     if not name or not email.endswith("@wichita.edu"):
         return None
@@ -62,7 +68,7 @@ def parse_faculty(
     html: str,
     department: str = 'School of Computing',
     source_url: str = FACULTY_URL,
-) -> list[dict]:
+) -> list[dict[str, str]]:
     """Extract unique faculty profiles from the School of Computing page."""
     soup = BeautifulSoup(html, "html.parser")
 
@@ -79,7 +85,11 @@ def parse_faculty(
         class_="collection__items",
     )
 
-    if collection is None or "profiles" not in collection.get("class", []):
+    if not isinstance(collection, Tag):
+        raise ValueError("Faculty profile collection not found")
+
+    classes = collection.get("class")
+    if classes is None or "profiles" not in classes:
         raise ValueError("Faculty profile collection not found")
 
     professors = []
@@ -103,7 +113,7 @@ def parse_faculty(
 
 def fetch_faculty(
     department: str = "School of Computing",
-) -> list[dict]:
+) -> list[dict[str, str]]:
     """Fetch current faculty from an official WSU department directory."""
     if department not in DEPARTMENT_URLS:
         raise ValueError(f"Unsupported WSU department: {department}")

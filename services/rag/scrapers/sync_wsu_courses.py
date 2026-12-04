@@ -16,7 +16,7 @@ DEPARTMENT_NAMES = {
 
 def fetch_eligible_courses() -> list[dict[str, Any]]:
     """Retrieve schema-compatible courses from official catalog pages."""
-    eligible = []
+    eligible: list[dict[str, Any]] = []
 
     for prefix in COURSE_URLS:
         courses = fetch_courses(prefix)
@@ -155,6 +155,8 @@ def apply_sync(
                 FROM public.courses_course_id_seq
             """)
             sequence_state = cursor.fetchone()
+            if sequence_state is None:
+                raise RuntimeError("Course sequence state unavailable")
             next_id = (
                 sequence_state["last_value"] + 1
                 if sequence_state["is_called"]
@@ -165,7 +167,10 @@ def apply_sync(
                 SELECT COALESCE(MAX(course_id), 0) AS highest_id
                 FROM courses
             """)
-            highest_id = cursor.fetchone()["highest_id"]
+            highest_row = cursor.fetchone()
+            if highest_row is None:
+                raise RuntimeError("Highest course ID unavailable")
+            highest_id = highest_row["highest_id"]
 
             if next_id <= highest_id:
                 raise ValueError("Course ID sequence is behind existing records")
