@@ -7,7 +7,7 @@ test:
 # the seed gives every student a random status, so set the two the e2e tests need
 # (open = verified student, pending = not verified yet). needs docker and the seeded db
 e2e-prepare:
-	docker compose exec -T db psql -U smartcampus -d smart_campus -c "UPDATE students SET account_status='open' WHERE email='student_personal-email2@test.com'; UPDATE students SET account_status='pending' WHERE email='student_personal-email4@test.com';"
+	docker compose exec -T db psql -U smartcampus -d smart_campus -c "UPDATE students SET account_status='open' WHERE username='test_student2'; UPDATE students SET account_status='pending' WHERE username='test_student4';"
 
 # frontend e2e tests with playwright (backend + seeded db must be running)
 e2e: e2e-prepare

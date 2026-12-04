@@ -53,7 +53,7 @@ jobs:
           complexipy main.py --max-complexity-allowed 15
           complexipy models.py --max-complexity-allowed 15
           complexipy services --max-complexity-allowed 15
-          complexpy routers --max-complexity-allowed 15
+          complexipy routers --max-complexity-allowed 15
           complexipy auth.py data.py auth_models.py models.py seed.py --max-complexity-allowed 15
 
   frontend:

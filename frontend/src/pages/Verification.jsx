@@ -415,174 +415,183 @@ export default function Verification({ goTo }) {
         <main className={styles.card + " " + styles.wide}>
           <h1>Student verification</h1>
 
-      <p>Institution: {status?.school || "Loading..."}</p>
-      <p>Status: {status?.account_status || "Loading..."}</p>
+          <p>Institution: {status?.school || "Loading..."}</p>
+          <p>Status: {status?.account_status || "Loading..."}</p>
 
-      {status?.verification?.admin_message && (
-        <p>{status.verification.admin_message}</p>
-      )}
+          {status?.verification?.admin_message && (
+            <p>{status.verification.admin_message}</p>
+          )}
 
-      {message && <p role="status">{message}</p>}
+          {message && <p role="status">{message}</p>}
 
-      {step === "sso" && (
-        <section>
-          <h2>Institutional sign-in — preferred</h2>
+          {step === "sso" && (
+            <section>
+              <h2>Institutional sign-in — preferred</h2>
 
-          <p>
-            Use your institution&apos;s sign-in through Studid. It opens in
-            another tab; keep this application tab open. You&apos;ll then
-            confirm your .edu email.
-          </p>
+              <p>
+                Use your institution&apos;s sign-in through Studid. It opens in
+                another tab; keep this application tab open. You&apos;ll then
+                confirm your .edu email.
+              </p>
 
-          {ssoControls}
+              {ssoControls}
 
-          <div>
-            <button
-              type="button"
-              onClick={switchToOtp}
-              disabled={busy || !status}
-            >
-              I don&apos;t want to use SSO, or I can&apos;t use SSO
-            </button>
-          </div>
-        </section>
-      )}
+              <div>
+                <button
+                  type="button"
+                  onClick={switchToOtp}
+                  disabled={busy || !status}
+                >
+                  I don&apos;t want to use SSO, or I can&apos;t use SSO
+                </button>
+              </div>
+            </section>
+          )}
 
-      {step === "flagged" && (
-        <section>
-          <h2>
-            {manualOnly
-              ? "Manual verification needed"
-              : "One more step to confirm you're a student"}
-          </h2>
+          {step === "flagged" && (
+            <section>
+              <h2>
+                {manualOnly
+                  ? "Manual verification needed"
+                  : "One more step to confirm you're a student"}
+              </h2>
 
-          <p>
-            {flaggedEmail || "This address"} may belong to staff or faculty.{" "}
-            {manualOnly
-              ? "Your institution's sign-in didn't confirm student status, so a code can't verify this address."
-              : "A code alone isn't enough. Sign in with your institution to confirm your student status. This is the fastest option."}
-          </p>
+              <p>
+                {flaggedEmail || "This address"} may belong to staff or faculty.{" "}
+                {manualOnly
+                  ? "Your institution's sign-in didn't confirm student status, so a code can't verify this address."
+                  : "A code alone isn't enough. Sign in with your institution to confirm your student status. This is the fastest option."}
+              </p>
 
-          {!manualOnly && ssoControls}
+              {!manualOnly && ssoControls}
 
-          <div>
-            <button type="button" onClick={requestManual} disabled={busy}>
-              {manualOnly
-                ? "Verify manually"
-                : "I can't use SSO - verify manually instead"}
-            </button>
-          </div>
+              <div>
+                <button type="button" onClick={requestManual} disabled={busy}>
+                  {manualOnly
+                    ? "Verify manually"
+                    : "I can't use SSO - verify manually instead"}
+                </button>
+              </div>
 
-          <button type="button" onClick={useDifferentEmail} disabled={busy}>
-            Use a different email
+              <button type="button" onClick={useDifferentEmail} disabled={busy}>
+                Use a different email
+              </button>
+            </section>
+          )}
+
+          {step === "otp-email" && (
+            <section>
+              <h2>Verify your .edu email</h2>
+
+              <form onSubmit={sendCode}>
+                <label>
+                  Institution .edu email
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                  />
+                </label>
+
+                <button type="submit" disabled={busy || resendWait > 0}>
+                  {resendWait > 0 ? `Send code in ${resendWait}s` : "Send code"}
+                </button>
+              </form>
+
+              <button type="button" onClick={requestManual} disabled={busy}>
+                I can&apos;t access, or don&apos;t have, an .edu email
+              </button>
+            </section>
+          )}
+
+          {step === "otp-code" && (
+            <section>
+              <h2>Enter your verification code</h2>
+
+              <p>Code sent to {sentEmail}. Codes expire in five minutes.</p>
+
+              <form onSubmit={checkCode}>
+                <label>
+                  Six-digit code
+                  <input
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    value={code}
+                    required
+                    onChange={(event) => setCode(event.target.value)}
+                  />
+                </label>
+
+                <button type="submit" disabled={busy || !challengeId}>
+                  Verify code
+                </button>
+              </form>
+
+              <div>
+                <button
+                  type="button"
+                  onClick={() => void run(() => sendTo(sentEmail))}
+                  disabled={busy || resendWait > 0}
+                  style={{ opacity: busy || resendWait > 0 ? 0.5 : 1 }}
+                >
+                  {resendWait > 0
+                    ? `Resend code in ${resendWait}s`
+                    : "Resend code"}
+                </button>
+              </div>
+
+              <div>
+                <button
+                  type="button"
+                  onClick={requestManual}
+                  disabled={busy || helpWait > 0}
+                  style={{ opacity: busy || helpWait > 0 ? 0.5 : 1 }}
+                >
+                  I don&apos;t see the OTP email in my inbox
+                </button>
+              </div>
+
+              <button type="button" onClick={changeEmail} disabled={busy}>
+                Change email
+              </button>
+            </section>
+          )}
+
+          {step === "manual" && (
+            <section>
+              <h2>Manual enrollment document</h2>
+
+              <p>
+                Submit a current enrollment letter or schedule. Redact unrelated
+                personal information. One PDF, maximum 5 MiB.
+              </p>
+
+              <form onSubmit={upload}>
+                <input
+                  type="file"
+                  name="file"
+                  accept="application/pdf"
+                  required
+                />
+
+                <button type="submit" disabled={busy}>
+                  Submit document
+                </button>
+              </form>
+            </section>
+          )}
+
+          <button type="button" onClick={() => goTo("profile")} disabled={busy}>
+            Account settings / delete account
           </button>
-        </section>
-      )}
 
-      {step === "otp-email" && (
-        <section>
-          <h2>Verify your .edu email</h2>
-
-          <form onSubmit={sendCode}>
-            <label>
-              Institution .edu email
-              <input
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </label>
-
-            <button type="submit" disabled={busy || resendWait > 0}>
-              {resendWait > 0 ? `Send code in ${resendWait}s` : "Send code"}
-            </button>
-          </form>
-
-          <button type="button" onClick={requestManual} disabled={busy}>
-            I can&apos;t access, or don&apos;t have, an .edu email
+          <button type="button" onClick={handleLogout} disabled={busy}>
+            Log out
           </button>
-        </section>
-      )}
-
-      {step === "otp-code" && (
-        <section>
-          <h2>Enter your verification code</h2>
-
-          <p>Code sent to {sentEmail}. Codes expire in five minutes.</p>
-
-          <form onSubmit={checkCode}>
-            <label>
-              Six-digit code
-              <input
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{6}"
-                maxLength={6}
-                value={code}
-                required
-                onChange={(event) => setCode(event.target.value)}
-              />
-            </label>
-
-            <button type="submit" disabled={busy || !challengeId}>
-              Verify code
-            </button>
-          </form>
-
-          <div>
-            <button
-              type="button"
-              onClick={() => void run(() => sendTo(sentEmail))}
-              disabled={busy || resendWait > 0}
-              style={{ opacity: busy || resendWait > 0 ? 0.5 : 1 }}
-            >
-              {resendWait > 0 ? `Resend code in ${resendWait}s` : "Resend code"}
-            </button>
-          </div>
-
-          <div>
-            <button
-              type="button"
-              onClick={requestManual}
-              disabled={busy || helpWait > 0}
-              style={{ opacity: busy || helpWait > 0 ? 0.5 : 1 }}
-            >
-              I don&apos;t see the OTP email in my inbox
-            </button>
-          </div>
-
-          <button type="button" onClick={changeEmail} disabled={busy}>
-            Change email
-          </button>
-        </section>
-      )}
-
-      {step === "manual" && (
-        <section>
-          <h2>Manual enrollment document</h2>
-
-          <p>
-            Submit a current enrollment letter or schedule. Redact unrelated
-            personal information. One PDF, maximum 5 MiB.
-          </p>
-
-          <form onSubmit={upload}>
-            <input type="file" name="file" accept="application/pdf" required />
-
-            <button type="submit" disabled={busy}>
-              Submit document
-            </button>
-          </form>
-
-      <button type="button" onClick={() => goTo("profile")} disabled={busy}>
-        Account settings / delete account
-      </button>
-
-            <button type="button" onClick={handleLogout} disabled={busy}>
-        Log out
-      </button>
         </main>
       </div>
     </>

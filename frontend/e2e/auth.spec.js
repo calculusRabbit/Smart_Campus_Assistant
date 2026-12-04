@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
-import { login, openFromMenu, PASSWORD, PENDING } from "./helpers";
+import { login, openFromMenu, PASSWORD, PENDING, VERIFIED } from "./helpers";
 
 test("wrong password shows an error and stays on login", async ({ page }) => {
-  await login(page, "student_personal-email2@test.com", "wrong_password_1");
+  await login(page, VERIFIED, "wrong_password_1");
   await expect(page).toHaveURL("/login");
   await expect(
     page.locator("p").filter({ hasText: /invalid|incorrect|wrong/i }),
@@ -29,7 +29,6 @@ test("sign up needs the password to match", async ({ page }) => {
   await page.getByPlaceholder("Username").fill("newstudent1");
   await page.getByPlaceholder("First name").fill("New");
   await page.getByPlaceholder("Last name").fill("Student");
-  await page.getByPlaceholder("you@example.com").fill("new@student.edu");
   await page.getByPlaceholder("Password", { exact: true }).fill(PASSWORD);
   await page.getByPlaceholder("Confirm password").fill("different_pass_1");
 

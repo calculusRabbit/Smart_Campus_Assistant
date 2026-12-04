@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { login } from "../api";
 import Captcha from "../components/Captcha";
-import shockerImage from "../assets/images/wsu-shocker.png";
+//import shockerImage from "../assets/images/wsu-shocker.png";
 import ThemeToggle from "../components/ThemeToggle";
 import { APP_NAME } from "../config";
 import styles from "./Auth.module.css";
