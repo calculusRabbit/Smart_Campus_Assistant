@@ -877,6 +877,353 @@ Please scan the digest carefully and give changes with before/after code snippet
 ---
 
 
+## Entry 20: Prototype 4 - Student Messaging and WebSocket Backend Integration
+
+* **Date:** December 2026
+* **Team Member:** Teng Fai Leong
+* **Tool Used:** ChatGPT
+* **Associated Git Issue:** Not specified
+* **Associated Feature Branch:** `feature/student-messaging`
+
+### Prompt Summary:
+
+The development process involved multiple ChatGPT conversations.
+
+The following points summarize the requests rather than reproduce exact prompts:
+
+- Implement secure student-to-student messaging.
+- Support direct conversations and group chats.
+- Integrate real-time messaging with the existing FastAPI backend.
+- Restrict conversations to eligible students within the same university.
+- Implement conversation membership and group management.
+- Test the messaging backend without affecting existing development databases.
+- Resolve linting, formatting, typing and regression test failures.
+
+### AI Output Summary & Code Generated:
+
+ChatGPT assisted with the design and implementation of the student messaging backend.
+
+The AI-assisted work included:
+
+- REST API endpoints for direct conversations and group chats.
+- Message creation and message history retrieval.
+- Conversation membership and group ownership management.
+- WebSocket integration for real-time message delivery.
+- Short-lived WebSocket authentication tickets.
+- Student account and university eligibility checks.
+- Conversation-level authorization.
+- Database migrations for messaging and socket tickets.
+- FastAPI router registration.
+- Automated messaging tests.
+- API documentation for frontend integration.
+
+ChatGPT also provided PowerShell commands, Docker testing scripts, SQL queries and debugging explanations.
+
+### Human Review, Refactoring & Modifications Made:
+
+- Executed implementation and verification commands locally.
+- Used a separate Git worktree to protect unrelated project changes.
+- Adapted messaging functionality to the existing database and authentication architecture.
+- Updated migration numbering to avoid conflicts with other backend migrations.
+- Corrected MyPy errors involving optional database results and return types.
+- Verified that messaging authorization checks remained in place.
+- Reviewed terminal output and Git changes during implementation.
+- Coordinated backend functionality with the existing group chat frontend development.
+
+### Verification & Testing Method:
+
+- Executed messaging tests using pytest.
+- Verified Ruff linting and formatting.
+- Verified MyPy type checking.
+- Tested messaging functionality using isolated PostgreSQL environments.
+- Verified database migration compatibility.
+- Included messaging tests in the final backend regression suite.
+
+The final automatic grouping branch regression included the existing messaging functionality and completed with 551 passed tests and 37 passed subtests.
+
+---
+
+## Entry 21: Prototype 4 - Automatic Course-Based Study Groups
+
+* **Date:** December 2026
+* **Team Member:** Teng Fai Leong
+* **Tool Used:** ChatGPT
+* **Associated Git Issue:** Not specified
+* **Associated Feature Branch:** `feature/automatic-course-grouping`
+* **Associated Commit:** `3812878960dde78b77ff516d4e2244e6e8074c16`
+
+### Prompt Summary:
+
+The following is a summary of requests submitted during development:
+
+- Automatically connect students who share interests in the same course.
+- Integrate automatic study groups with the existing student messaging system.
+- Require explicit student consent before automatic grouping.
+- Prevent duplicate groups and unauthorized cross-university membership.
+- Allow students to leave and explicitly rejoin automatic study groups.
+- Complete the automatic grouping backend before the final presentation.
+- Defer chat notifications until a later development phase.
+
+### AI Output Summary & Code Generated:
+
+ChatGPT assisted with designing and implementing the automatic course-based study group backend.
+
+The implementation included:
+
+- Student grouping preferences.
+- Student course interest management.
+- Exact course ID matching.
+- University-specific eligibility checks.
+- Automatic group creation when at least two eligible students share a course interest.
+- Automatic messaging conversation creation.
+- Group membership synchronization.
+- Persistent course-level leave and rejoin preferences.
+- Protection against duplicate group creation.
+- Restrictions on manual invitations and ownership transfers for system-managed groups.
+- Integration with existing REST and WebSocket messaging authorization.
+
+The AI-assisted implementation introduced the following files:
+
+- `migrations/012_course_study_groups_UP.sql`
+- `migrations/012_course_study_groups_DOWN.sql`
+- `services/course_grouping.py`
+- `services/course_group_membership.py`
+- `routers/course_groups.py`
+- `tests/test_course_grouping.py`
+
+Existing files were also updated:
+
+- `main.py`
+- `routers/chat.py`
+- `services/chat_service.py`
+- `docker-compose.yml`
+- `.github/workflows/ci.yml`
+
+Migration 012 introduced three database tables:
+
+- `student_course_grouping_preferences`
+- `student_course_interests`
+- `course_study_groups`
+
+The backend exposes eight new REST API endpoints for managing grouping preferences, course interests and automatic study group membership.
+
+### Human Review, Refactoring & Modifications Made:
+
+- Selected automatic course grouping as the immediate development priority.
+- Deferred chat notifications to avoid expanding the implementation scope before the presentation.
+- Executed development commands in a dedicated feature worktree.
+- Used isolated PostgreSQL databases and fictional student records for testing.
+- Verified matching rules for eligible and ineligible students.
+- Strengthened database constraints and migration rollback safeguards during development.
+- Preserved existing student messaging authorization requirements.
+- Verified that students who leave automatic groups are not immediately added back by synchronization.
+- Reviewed Git status and test output throughout implementation.
+
+### Verification & Testing Method:
+
+- Verified automatic grouping database constraints.
+- Tested database migration and rollback behavior.
+- Executed 14 functional tests.
+- Executed 8 HTTP API tests.
+- All 22 automatic grouping tests passed.
+- Verified automatic group creation and duplicate prevention.
+- Verified consent requirements and university restrictions.
+- Verified leave, rejoin and membership revocation behavior.
+- Verified that automatic group chats reject unauthorized access.
+- Verified Ruff linting, Ruff formatting, MyPy, Complexipy and Bandit checks.
+
+Dedicated concurrent-request stress testing and frontend integration remain outstanding.
+
+---
+
+## Entry 22: Prototype 4 - Backend Regression Testing, Debugging and Quality Assurance
+
+* **Date:** December 4, 2026
+* **Team Member:** Teng Fai Leong
+* **Tool Used:** ChatGPT
+* **Associated Git Issue:** Not specified
+* **Associated Feature Branch:** `feature/automatic-course-grouping`
+* **Associated Commit:** `3812878`
+
+### Prompt Summary:
+
+ChatGPT was provided with terminal output, failed test reports and relevant source code during regression testing.
+
+The requests focused on:
+
+- Diagnosing failed backend regression tests.
+- Correcting messaging test mocks after automatic grouping integration.
+- Preserving production authorization checks.
+- Resolving a read-only filesystem failure in the RAG scraper test.
+- Repeating the complete backend regression suite.
+- Verifying coverage against the project's minimum requirement.
+
+### AI Output Summary & Code Generated:
+
+ChatGPT assisted with creating isolated Docker-based regression testing scripts.
+
+The testing environment used:
+
+- Python 3.12.
+- PostgreSQL 16 with pgvector.
+- A disposable PostgreSQL container.
+- Temporary test credentials.
+- Existing backend Docker images.
+- An isolated Python test dependency volume.
+- Pytest and pytest-cov.
+- JUnit XML and coverage XML reports.
+
+The first complete automatic grouping regression identified four failures:
+
+1. `test_regular_member_cannot_invite_students`
+2. `test_member_can_leave_group`
+3. `test_socket_ticket_has_correct_claims`
+4. `test_main_saves_and_merges_events`
+
+The three messaging failures were related to outdated mock database responses following the introduction of additional authorization and automatic group lookup queries.
+
+The scraper failure was caused by the test attempting to write to a read-only Docker workspace.
+
+ChatGPT assisted with correcting the messaging mock response sequences and isolating the scraper test using its temporary directory fixture.
+
+The corrected test files were:
+
+- `messaging_tests/test_student_messaging.py`
+- `services/rag/tests/scrapers/test_scraper.py`
+
+### Human Review, Refactoring & Modifications Made:
+
+- Executed the regression scripts locally.
+- Inspected failure messages and provided test output for diagnosis.
+- Created backups before applying test corrections.
+- Preserved the original test assertions.
+- Retained production messaging authorization checks.
+- Verified that the scraper test used a temporary writable directory.
+- Executed targeted tests before repeating the complete regression.
+- Verified that existing Docker containers and Git changes were preserved.
+- Confirmed that the disposable regression database was removed after testing.
+
+### Verification & Testing Method:
+
+All four corrected regression tests passed in 2.54 seconds.
+
+The final complete backend regression produced the following results:
+
+| Verification Item | Result |
+| --- | --- |
+| Database migrations | 12 passed |
+| Database tables | 45 |
+| Automatic grouping tests | 22 passed |
+| Backend regression tests | 551 passed |
+| Subtests | 37 passed |
+| Failures | 0 |
+| Errors | 0 |
+| Skipped | 0 |
+| Total coverage | 67.72% |
+| Line coverage | 70.30% |
+| Branch coverage | 58.66% |
+| Required total coverage | 60% |
+| Regression execution time | 95.64 seconds |
+
+Automatic grouping component coverage:
+
+| Component | Coverage |
+| --- | --- |
+| Course grouping API router | 95% |
+| Course grouping service | 94% |
+| Group membership service | 86% |
+| Chat authorization service | 94% |
+
+The final regression completed successfully with exit code 0.
+
+These results represent local backend testing and do not independently establish production deployment readiness.
+
+---
+
+## Entry 23: Prototype 4 - API Documentation, GitHub Delivery and Final AI Usage Reporting
+
+* **Date:** December 4, 2026
+* **Team Member:** Teng Fai Leong
+* **Tool Used:** ChatGPT
+* **Associated Git Issue:** Not specified
+* **Associated Feature Branch:** `feature/automatic-course-grouping`
+* **Associated Commit:** `3812878960dde78b77ff516d4e2244e6e8074c16`
+
+### Exact Prompt Submitted:
+
+> can you update my AI_USAGE_LOG
+
+Additional requests concerning API documentation, GitHub delivery and pull request preparation were submitted throughout the development process.
+
+### AI Output Summary & Code Generated:
+
+ChatGPT assisted with preparing the automatic grouping API documentation, Git staging commands, commit message, pull request description and AI usage log entries.
+
+The API documentation was created at:
+
+`docs/AUTOMATIC_COURSE_GROUPING_API.md`
+
+The documentation covers:
+
+- Automatic study group functionality.
+- Student eligibility and consent requirements.
+- Course matching rules.
+- Database migration requirements.
+- REST API endpoints.
+- Example API requests and responses.
+- Group membership management.
+- Messaging integration.
+- Security and consistency safeguards.
+- Backend testing results.
+- Demonstration workflow.
+- Current implementation limitations.
+
+ChatGPT also assisted with summarizing development activities and verification results for the project's AI usage reporting requirements.
+
+### Human Review, Refactoring & Modifications Made:
+
+- Executed documentation and Git commands locally.
+- Verified the correct feature branch before committing.
+- Staged only the 14 expected implementation and documentation files.
+- Verified staged changes using Git whitespace checks.
+- Executed the Git commit and push commands.
+- Verified that the local and remote commit hashes matched.
+- Confirmed that the feature worktree was clean after delivery.
+- Preserved existing team contributions when preparing the AI usage log.
+
+### Verification & Testing Method:
+
+The automatic grouping feature was successfully committed and uploaded to GitHub.
+
+Commit details:
+
+- Branch: `feature/automatic-course-grouping`
+- Commit: `3812878960dde78b77ff516d4e2244e6e8074c16`
+- Commit message: `feat: implement automatic course-based student study groups`
+- Files changed: 14
+- Lines added: 1,934
+- Local and remote commit verification: Passed
+
+GitHub feature branch:
+
+https://github.com/calculusRabbit/Smart_Campus_Assistant/tree/feature/automatic-course-grouping
+
+GitHub commit:
+
+https://github.com/calculusRabbit/Smart_Campus_Assistant/commit/3812878960dde78b77ff516d4e2244e6e8074c16
+
+### Current Limitations and Outstanding Work:
+
+- GitHub pull request approval and final CI results have not yet been verified.
+- Frontend integration requires further coordination.
+- Dedicated concurrent-request stress testing remains outstanding.
+- Production deployment verification remains outstanding.
+- Chat notifications were deferred.
+- Original prompts and shared conversation links should be added where available.
+- The updated AI usage entries require final team review and certification.
+
+---
+
 ## Audit Certification
 I certify as Team Lead that all entries above accurately represent AI usage within this project phase, all prompts have been recorded, and all code has been validated by human review and automated testing.
 
