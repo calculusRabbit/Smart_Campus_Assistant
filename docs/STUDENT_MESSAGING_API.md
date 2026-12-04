@@ -101,7 +101,7 @@ Common HTTP responses: 400 invalid operation, 401 authentication failure, 403 in
 
 ## Database migrations
 
-Apply `009_student_messaging_UP.sql` before `010_chat_socket_tickets_UP.sql`. Roll back with `010_chat_socket_tickets_DOWN.sql` before `009_student_messaging_DOWN.sql` only through an approved procedure; rollback removes messaging data.
+Apply `010_student_messaging_UP.sql` before `011_chat_socket_tickets_UP.sql`. Roll back with `011_chat_socket_tickets_DOWN.sql` before `010_student_messaging_DOWN.sql` only through an approved procedure; rollback removes messaging data.
 
 Docker Compose and GitHub Actions register the UP migrations. PostgreSQL initialization scripts run only for new database volumes. Existing databases require a controlled migration procedure. Do not delete existing volumes to apply migrations. Reconcile migration numbering and shared configuration with other branches before merging.
 
