@@ -114,3 +114,71 @@
   text-align: center;
   color: var(--text-soft);
 }
+
+/* tabs, target lists and professor comparison */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.tab,
+.tabActive {
+  padding: 8px 16px;
+  font-weight: bold;
+  color: var(--text);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+
+.tabActive {
+  color: var(--on-primary);
+  background-color: var(--primary);
+  border-color: var(--primary);
+}
+
+.linkButton {
+  padding: 0;
+  margin-bottom: 12px;
+  color: var(--primary);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.targets {
+  padding: 0;
+  list-style: none;
+}
+
+.target {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 10px 14px;
+  text-align: left;
+  color: var(--text);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+
+.compare {
+  margin: 16px 0;
+}
+
+.compareTable {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+}
+
+.compareTable th,
+.compareTable td {
+  padding: 6px 10px;
+  text-align: left;
+  border: 1px solid var(--border);
+}

@@ -11,6 +11,7 @@ export async function login(page, username = VERIFIED, password = PASSWORD) {
   await page.goto("/login");
   await page.getByPlaceholder("Username").fill(username);
   await page.getByPlaceholder("Password").fill(password);
+  await page.getByRole("button", { name: "Log In" }).click();
 }
 
 // open a page from the dropdown in the top bar

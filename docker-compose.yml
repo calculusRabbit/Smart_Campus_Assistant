@@ -58,6 +58,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind  
+        source: ./migrations/009_review_cleanup_UP.sql
+        target: /docker-entrypoint-initdb.d/009-review-cleanup.sql
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ./migrations/010_student_messaging_UP.sql
         target: /docker-entrypoint-initdb.d/010-student-messaging.sql
@@ -99,6 +105,9 @@ services:
       MAILJET_API_SECRET: ${MAILJET_API_SECRET:-}
       MAILJET_FROM: ${MAILJET_FROM:-}
       API_NINJAS_API_KEY: ${API_NINJAS_API_KEY:-}
+      RMP_CACHE_SECONDS: ${RMP_CACHE_SECONDS:-600}
+      RMP_TIMEOUT_SECONDS: ${RMP_TIMEOUT_SECONDS:-20}
+      RMP_MAX_FANOUT: ${RMP_MAX_FANOUT:-25}
     ports:
       - "127.0.0.1:${API_HOST_PORT:-8000}:8000"
     volumes:
