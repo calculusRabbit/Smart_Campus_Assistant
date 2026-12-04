@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   Navigate,
   Route,
@@ -15,8 +15,10 @@ import Profile from "./pages/Profile";
 import Reviews from "./pages/Reviews";
 import ProfessorPage from "./pages/ProfessorPage";
 import NotFound from "./pages/NotFound";
-import { getUser } from "./api";
+import { getUser, restoreSession } from "./api";
 import Verification from "./pages/Verification";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 
 // the pages still say goTo("profile"), this is the url for each page name
 const urls = {
@@ -28,6 +30,7 @@ const urls = {
   profile: "/profile",
   reviews: "/reviews",
   verification: "/verification",
+  forgot: "/forgot-password",
 };
 
 // application pages are only for verified students (account_status is "open")
@@ -98,6 +101,8 @@ function ProfessorRoute({ goTo }) {
 
 function App() {
   const navigate = useNavigate();
+  // route guards read the in-memory user, so wait until a saved login has been restored
+  const [ready, setReady] = useState(false);
 
   function goTo(page) {
     navigate(urls[page]);
@@ -114,8 +119,16 @@ function App() {
     };
   }, [navigate]);
 
+  useEffect(() => {
+    restoreSession().finally(() => setReady(true));
+  }, []);
+
   function openProfessor(id) {
     navigate("/professors/" + id);
+  }
+
+  if (!ready) {
+    return <p role="status">Loading...</p>;
   }
 
   return (
@@ -138,6 +151,15 @@ function App() {
           </LoggedOutOnly>
         }
       />
+      <Route
+        path="/forgot-password"
+        element={
+          <LoggedOutOnly>
+            <ForgotPassword goTo={goTo} />
+          </LoggedOutOnly>
+        }
+      />
+      <Route path="/reset-password" element={<ResetPassword goTo={goTo} />} />
 
       <Route
         path="/verification"

@@ -309,6 +309,13 @@ def require_institution_email(
             400,
             "Please use a valid .edu email address.",
         )
+    # "name+tag@school.edu" is the same mailbox as "name@school.edu"
+    # if allowed: one email address could verify many accounts
+    if "+" in email.rsplit("@", 1)[0]:
+        raise HTTPException(
+            400,
+            "Use your main institutional email address, without a '+' tag.",
+        )
 
     domains = identity.get("domains", [])
 

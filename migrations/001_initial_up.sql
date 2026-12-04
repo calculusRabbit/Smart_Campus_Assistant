@@ -149,7 +149,6 @@ CREATE TABLE IF NOT EXISTS Students (
 	-- postgres doesn't allow dynamic functions like CURRENT_DATE in CHECK constraints
 		--so dob below will need to be validated in the backend (at least 14yo)
 	dob DATE NOT NULL CHECK(dob >= '1940-01-01'), 
-	email TEXT NOT NULL UNIQUE CHECK(email ~ '^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z0-9\-]{2,}$'),
 	edu_email TEXT UNIQUE CHECK(edu_email ~ '^[a-z0-9._%+-]+@[a-z0-9.-]+\.edu$'),
 	zipcode VARCHAR(10) CHECK(zipcode ~ '^[0-9]{5}(-[0-9]{4})?$'),
 	latitude_approx REAL,

@@ -10,6 +10,7 @@ import shockerImage from "../assets/images/wsu-shocker.png";
 import { interestOptions, MAX_TAG_WORDS } from "../interests";
 import styles from "./Auth.module.css";
 import DeactivateAccount from "../components/DeactivateAccount";
+import ChangePassword from "../components/ChangePassword";
 
 // // reasons in the delete account popup
 // const deleteReasons = [
@@ -216,6 +217,7 @@ export default function Profile({ goTo }) {
             Back to verification
           </button>
         )}
+        <ChangePassword />
 
         <DeactivateAccount goTo={goTo} />
 

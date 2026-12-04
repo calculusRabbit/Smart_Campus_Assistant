@@ -28,7 +28,7 @@ LOGIN_QUERY = """
         s.student_id, s.first_name, s.last_names, s.account_status
     FROM Users AS u
     JOIN Students AS s ON s.username = u.username
-    WHERE lower(s.email) = %s AND u.account_type = 'student'
+    WHERE lower(u.username) = %s AND u.account_type = 'student'
 """
 
 LOGIN_QUERY_FOR_UPDATE = LOGIN_QUERY + "FOR UPDATE OF u, s\n"
@@ -75,15 +75,14 @@ class AuthService:
                 conn.execute(
                     """
                     INSERT INTO Students (username, first_name, last_names,
-                    email, dob, zipcode, latitude_approx, longitude_approx, 
+                    dob, zipcode, latitude_approx, longitude_approx, 
                     account_status, created_at, interests)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'pending', CURRENT_TIMESTAMP,
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, 'pending', CURRENT_TIMESTAMP,
                     %s)""",
                     (
                         request.username,
                         request.first_name,
                         request.last_name,
-                        str(request.email).lower(),
                         request.dob,
                         request.zipcode,
                         request.latitude_approx,
@@ -141,8 +140,8 @@ class AuthService:
         return {"message": "account created, student verification is required"}
 
     def login(self, request: LoginRequest) -> dict:
-        email = str(request.email).lower()
-        wait = LOGIN_FAILURES.wait_for(email)
+        username = request.username.lower()
+        wait = LOGIN_FAILURES.wait_for(username)
 
         if wait:
             raise HTTPException(
@@ -154,7 +153,7 @@ class AuthService:
         # Check the password before taking any row lock: argon2 is slow, and a
         # flood of wrong passwords must not hold this account's lock.
         with get_connection() as conn:
-            found = conn.execute(LOGIN_QUERY, (email,)).fetchone()
+            found = conn.execute(LOGIN_QUERY, (username,)).fetchone()
 
         valid = verify_password(
             request.password.get_secret_value(),
@@ -162,21 +161,21 @@ class AuthService:
         )
 
         if not valid or found is None:
-            LOGIN_FAILURES.hit(email)
+            LOGIN_FAILURES.hit(username)
             raise HTTPException(
                 status_code=401,
-                detail="incorrect email or password",
+                detail="incorrect username or password",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
         with get_connection() as conn:
             # re-read under the lock: the account may have changed meanwhile
-            user = conn.execute(LOGIN_QUERY_FOR_UPDATE, (email,)).fetchone()
+            user = conn.execute(LOGIN_QUERY_FOR_UPDATE, (username,)).fetchone()
 
             if user is None or user["hashed_password"] != found["hashed_password"]:
                 raise HTTPException(
                     status_code=401,
-                    detail="incorrect email or password",
+                    detail="incorrect username or password",
                     headers={"WWW-Authenticate": "Bearer"},
                 )
 
@@ -188,10 +187,11 @@ class AuthService:
                     detail="This account is closed",
                 )
 
-            token = create_session(conn, user["username"])
+            token, refresh_token = create_session(conn, user["username"])
 
         return {
             "access_token": token,
+            "refresh_token": refresh_token,  # the router moves this into an HttpOnly cookie
             "token_type": BEARER,
             "expires_in": ACCESS_TOKEN_MINUTES * 60,
             "user": public_user(user),

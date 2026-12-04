@@ -52,6 +52,7 @@ app.add_middleware(
         "http://localhost:5173",
         "http://127.0.0.1:5173",
     ],
+    allow_credentials=True,  # needed for HttpOnly refresh cookie
     allow_methods=["*"],
     allow_headers=["*"],
     expose_headers=["Retry-After"],
@@ -74,7 +75,7 @@ async def validation_error_handler(_request: Request, exc: RequestValidationErro
             "detail": [
                 {
                     "loc": list(error["loc"]),
-                    "msg": error["msg"],
+                    "msg": error["msg"].removeprefix("Value error, "),
                     "type": error["type"],
                 }
                 for error in exc.errors()

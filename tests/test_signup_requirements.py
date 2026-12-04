@@ -10,7 +10,6 @@ def signup_data():
         username="student_1",
         first_name="Test",
         last_name="Student",
-        email="student@example.edu",
         dob="2000-01-01",
         zipcode="67260",
         password="Goodpass1!",
@@ -85,7 +84,7 @@ def test_optional_subjects_and_nonprimary(signup_data):
 
 @pytest.mark.parametrize(
     "field",
-    ["first_name", "last_name", "email", "dob", "scorecard_id", "is_primary"],
+    ["first_name", "last_name", "dob", "scorecard_id", "is_primary"],
 )
 def test_required_profile_fields(signup_data, field):
     del signup_data[field]
@@ -157,3 +156,17 @@ def test_majors_and_minors_cannot_repeat(signup_data):
 
     with pytest.raises(ValidationError):
         SignupRequest(**(signup_data | {"minors": ["Music", "music"]}))
+
+
+@pytest.mark.parametrize(
+    "password",
+    ["Password_123", "P@ssw0rd!1", "Qwerty123!", "Welcome1!x", "Student_99!", "Xx_student_1_Yy9"],
+)
+def test_common_passwords_are_rejected(signup_data, password):
+    with pytest.raises(ValidationError):
+        SignupRequest(**(signup_data | {"password": password}))
+
+
+@pytest.mark.parametrize("password", ["Zebra!Moon42", "Tr0ub4dor&3x", "Correct-Horse-9-Battery"])
+def test_unpredictable_passwords_are_fine(signup_data, password):
+    SignupRequest(**(signup_data | {"password": password}))

@@ -8,11 +8,12 @@ from main import app
 
 
 def test_access_token_lifetime():
-    token = create_session(Mock(), "student_1")
+    token, refresh_token = create_session(Mock(), "student_1")
     claims = jwt.decode(
         token, JWT_KEY, algorithms=[JWT_ALGORITHM], audience=JWT_AUDIENCE, issuer=JWT_ISSUER
     )
     assert claims["exp"] - claims["iat"] == 900
+    assert len(refresh_token) >= 64
 
 
 def test_protected_routes_require_authentication():

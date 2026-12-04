@@ -23,7 +23,10 @@ from services.institution_identity import (
     resolve_identity,
 )
 from services.institution_service import get_institution
+from services.mailer import send_mail
 from services.rate_limit import (
+    OTP_RECIPIENT_LIMIT,
+    OTP_STUDENT_LIMIT,
     STUDID_CHECK_LIMIT,
     STUDID_START_LIMIT,
     KeyedLimiter,
@@ -214,54 +217,16 @@ def require_manual(
 
     return {
         "manual_required": True,
-        "message": f"Manual enrollment verification required: {reason}",
+        "message": "Manual verification required, please upload a current enrolment document.",
     }
 
 
 def send_email(email: str, code: str) -> None:
-    key = os.environ.get("MAILJET_API_KEY")
-    secret = os.environ.get("MAILJET_API_SECRET")
-    sender = os.environ.get("MAILJET_FROM")
-
-    if not key or not secret or not sender:
-        raise HTTPException(503, "Email delivery is not configured")
-
-    try:
-        response = httpx.post(
-            "https://api.mailjet.com/v3.1/send",
-            auth=(key, secret),
-            json={
-                "Messages": [
-                    {
-                        "From": {
-                            "Email": sender,
-                            "Name": "Smart Campus Assistant",
-                        },
-                        "To": [{"Email": email}],
-                        "Subject": f"{code} - Your enrollment verification code",
-                        "TextPart": (
-                            f"Your code is {code}. It expires in five minutes. Do not share it."
-                        ),
-                    }
-                ],
-            },
-            timeout=15,
-        )
-        response.raise_for_status()
-
-        if response.json()["Messages"][0]["Status"] != "success":
-            raise ValueError("Email rejected")
-    except (
-        httpx.HTTPError,
-        ValueError,
-        KeyError,
-        IndexError,
-        TypeError,
-    ) as exc:
-        raise HTTPException(
-            503,
-            "Email delivery unavailable",
-        ) from exc
+    send_mail(
+        email,
+        f"{code} - Your enrollment verification code",
+        f"Your code is {code}. It expires in five minutes. Do not share it.",
+    )
 
 
 def _lock_account(
@@ -520,6 +485,27 @@ def _school_identity(
     return school, _identity(school)
 
 
+def _limit_otp_email(student_id: int, email: str) -> None:
+    caps = (
+        (
+            OTP_STUDENT_LIMIT,
+            str(student_id),
+            "Your daily limit for verification emails reached. Please try again tomorrow.",
+        ),
+        (
+            OTP_RECIPIENT_LIMIT,
+            email,
+            "Too many codes were sent to this email address recently. Please try again later.",
+        ),
+    )
+
+    for limiter, key, message in caps:
+        wait = limiter.reserve(key)
+
+        if wait:
+            raise HTTPException(429, message, headers={"Retry-After": str(wait)})
+
+
 def start_otp(
     user: dict[str, Any],
     email: str,
@@ -527,6 +513,7 @@ def start_otp(
     student_id = user["student_id"]
     school, identity = _school_identity(user)
     email = require_institution_email(email, identity)
+    _limit_otp_email(student_id, email)
     now = datetime.now(UTC)
     code = f"{secrets.randbelow(1_000_000):06d}"
     challenge_id = uuid4()

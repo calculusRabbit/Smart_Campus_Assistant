@@ -23,7 +23,34 @@ export async function refreshUser() {
   return currentUser;
 }
 
-export async function apiFetch(path, options = {}) {
+let refreshing = null;
+
+// trade HttpOnly refresh cookie for a new access token
+// also used on page load, so a refresh keeps you logged in (concurrent callers share one request)
+export function restoreSession() {
+  if (refreshing === null) {
+    refreshing = fetch(BASE_URL + "/refresh", {
+      method: "POST",
+      credentials: "include",
+    })
+      .then(async (response) => {
+        if (!response.ok) return null;
+
+        const data = await response.json();
+        accessToken = data.access_token;
+        currentUser = data.user;
+        return currentUser;
+      })
+      .catch(() => null)
+      .finally(() => {
+        refreshing = null;
+      });
+  }
+
+  return refreshing;
+}
+
+export async function apiFetch(path, options = {}, retried = false) {
   const headers = new Headers(options.headers);
   const requestToken = accessToken;
 
@@ -32,19 +59,23 @@ export async function apiFetch(path, options = {}) {
   }
 
   const response = await fetch(BASE_URL + path, {
+    credentials: "include",
     ...options,
     headers,
   });
 
   if (!response.ok) {
-    if (
-      response.status === 401 &&
-      requestToken !== null &&
-      accessToken === requestToken
-    ) {
-      accessToken = null;
-      currentUser = null;
-      window.dispatchEvent(new Event("auth-expired"));
+    if (response.status === 401 && requestToken !== null) {
+      // 15 minute access token expired: renew it once, then retry the request
+      if (!retried && (await restoreSession()) !== null) {
+        return apiFetch(path, options, true);
+      }
+
+      if (accessToken === requestToken) {
+        accessToken = null;
+        currentUser = null;
+        window.dispatchEvent(new Event("auth-expired"));
+      }
     }
 
     const body = await response.json().catch(() => null);
@@ -74,11 +105,15 @@ export async function apiFetch(path, options = {}) {
   return response;
 }
 
-export async function login(email, password) {
+export async function login(username, password, captcha) {
   const response = await apiFetch("/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({
+      username,
+      password,
+      ...(captcha ? { captcha } : {}),
+    }),
   });
 
   const data = await response.json();
@@ -121,6 +156,38 @@ export async function deleteAccount(password, captcha) {
 
   return { message: "Account deactivated successfully." };
 }
+
+export async function requestPasswordReset(username, captcha) {
+  const response = await apiFetch("/password-reset/request", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, captcha }),
+  });
+  const data = await response.json();
+
+  return data.message;
+}
+
+export async function resetPassword(token, newPassword) {
+  await apiFetch("/password-reset/confirm", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, new_password: newPassword }),
+  });
+}
+
+export async function changePassword(currentPassword, newPassword) {
+  await apiFetch("/me/password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+    }),
+  });
+}
+
+// export function getUser() {
 
 // export function getUser() {
 //   const saved = localStorage.getItem("user");
@@ -254,6 +321,16 @@ export async function sendChat(message) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ message }),
   });
+  return response.json();
+}
+
+export async function predictEvent(title, description) {
+  const response = await apiFetch("/ml/predict-event", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title, description }),
+  });
+
   return response.json();
 }
 

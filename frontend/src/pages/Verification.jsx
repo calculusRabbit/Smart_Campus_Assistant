@@ -17,7 +17,6 @@ export default function Verification({ goTo }) {
   const [ssoRetryAt, setSsoRetryAt] = useState(0);
   const [flaggedEmail, setFlaggedEmail] = useState("");
   const [manualOnly, setManualOnly] = useState(false);
-  const [flaggedReasons, setFlaggedReasons] = useState([]);
   const [now, setNow] = useState(Date.now());
 
   const alive = useRef(true);
@@ -71,7 +70,6 @@ export default function Verification({ goTo }) {
           setStep("otp-code");
         } else if (data.flag) {
           setFlaggedEmail(data.flag.email);
-          setFlaggedReasons(data.flag.reasons || []);
           setManualOnly(Boolean(data.flag.manual_only));
           setStep("flagged");
         }
@@ -152,7 +150,6 @@ export default function Verification({ goTo }) {
 
     if (result.flagged) {
       setFlaggedEmail(result.email || "");
-      setFlaggedReasons(result.reasons || []);
       setManualOnly(Boolean(result.manual_only));
       setStep("flagged");
     } else if (result.email_required) {
@@ -455,9 +452,7 @@ export default function Verification({ goTo }) {
           </h2>
 
           <p>
-            {flaggedEmail || "This address"} may belong to staff or faculty
-            {flaggedReasons.length > 0 ? ` (${flaggedReasons.join(", ")})` : ""}
-            .{" "}
+            {flaggedEmail || "This address"} may belong to staff or faculty.{" "}
             {manualOnly
               ? "Your institution's sign-in didn't confirm student status, so a code can't verify this address."
               : "A code alone isn't enough. Sign in with your institution to confirm your student status. This is the fastest option."}

@@ -114,11 +114,10 @@ def insert_all(cur: psycopg.Cursor):  # noqa: C901 - done since this is a dev sc
         "(%s,%s,%s) RETURNING username", (username, "student", password_hash))
         
         student_id = insert(cur, "INSERT INTO Students (username, first_name, last_names, dob, "
-        "email, edu_email, zipcode, account_status, created_at, interests) "
-        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING student_id", (username, 
+        "edu_email, zipcode, account_status, created_at, interests) "
+        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING student_id", (username, 
         f"TestFirstName{i}", f"Test last Names{i}", datetime(random.randint(1970,2009),
         random.randint(1,12), random.randint(1,28), tzinfo=UTC).date(),
-        f"student_personal-email{i}@test.com",
         f"test_edu_email-{username}@test.edu", f"{random.randint(0, 99999):05d}", 
         random.choice(["pending", "open", "denied", "closed"]), 
         now - timedelta(days=i+random.randint(1,10)), 

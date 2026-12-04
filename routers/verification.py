@@ -20,7 +20,7 @@ from services.institution_service import (
     get_enriched_institution,
     search_institutions,
 )
-from services.rate_limit import MANUAL_LIMIT, limit_institution_search
+from services.rate_limit import MANUAL_LIMIT, limit_institution_search, limit_otp_client
 from services.verification_service import (
     cancel_otp,
     cancel_studid,
@@ -52,6 +52,19 @@ def institutions(q: str = Query(min_length=2, max_length=100)) -> list[dict[str,
 )
 def institution(scorecard_id: int) -> dict[str, Any]:
     return get_enriched_institution(scorecard_id)
+
+
+def _student_view(latest: dict[str, Any] | None) -> dict[str, Any] | None:
+    # students should only be able to see the verification outcome and the reviewer's note
+    if latest is None:
+        return None
+
+    message = latest["admin_message"]
+
+    if message and ": " in message:
+        message = message.split(": ", 1)[1]
+
+    return {"status": latest["status"], "method": latest["method"], "admin_message": message}
 
 
 @router.get("/verification")
@@ -107,7 +120,7 @@ def verification_status(
         "school": school["school_name"],
         "school_id": school["school_id"],
         "account_status": student["account_status"],
-        "verification": latest,
+        "verification": _student_view(latest),
         "otp": otp_status(otp),
         "studid_id": (str(pending_sso["verification_id"]) if pending_sso else None),
     }
@@ -122,7 +135,7 @@ class CheckOtpRequest(BaseModel):
     code: str = Field(pattern=r"^[0-9]{6}$")
 
 
-@router.post("/verification/otp/send")
+@router.post("/verification/otp/send", dependencies=[Depends(limit_otp_client)])
 def send_otp(
     request: SendOtpRequest,
     user: User,
@@ -265,13 +278,16 @@ def pending_verifications(admin: Admin, response: Response) -> list[dict[str, An
             FROM Authentications a
             JOIN Students s USING (student_id)
             JOIN Users u USING (username)
-            JOIN Enrolments e
-              ON e.student_id = s.student_id AND e.is_primary
-            JOIN Schools sc USING (school_id)
+            JOIN LATERAL (
+                SELECT school_id FROM Enrolments
+                WHERE student_id = s.student_id
+                ORDER BY is_primary DESC, enrolment_id
+                LIMIT 1
+            ) e ON TRUE
+            JOIN Schools sc ON sc.school_id = e.school_id
             LEFT JOIN Authentication_documents d
               ON d.authentication_id = a.authentication_id
-            WHERE a.status = 'pending'
-              AND a.method = 'manual'
+            WHERE a.status = 'pending' AND a.method = 'manual'
               AND u.deleted_timestamp IS NULL
             ORDER BY a.submitted_time
             """

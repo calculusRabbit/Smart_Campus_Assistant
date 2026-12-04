@@ -10,7 +10,6 @@ export default function SignUp({ goTo }) {
   const [username, setUsername] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-  const [email, setEmail] = useState("");
   const [dob, setDob] = useState("");
   const [institution, setInstitution] = useState(null);
   const [captchaKey, setCaptchaKey] = useState(0);
@@ -117,7 +116,6 @@ export default function SignUp({ goTo }) {
         username: username,
         first_name: firstName,
         last_name: lastName,
-        email: email,
         dob: dob,
         zipcode: zipcode || null,
         ...(location ?? {}),
@@ -134,7 +132,7 @@ export default function SignUp({ goTo }) {
     }
 
     try {
-      await login(email, password);
+      await login(username, password);
       goTo("verification");
     } catch {
       localStorage.setItem(
@@ -206,16 +204,6 @@ export default function SignUp({ goTo }) {
               required
             />
           </div>
-
-          <input
-            className={styles.input}
-            type="email"
-            name="email"
-            placeholder="you@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
 
           <InstitutionPicker onChange={setInstitution} />
           <label>

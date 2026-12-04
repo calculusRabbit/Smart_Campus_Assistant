@@ -194,3 +194,33 @@ def validate_student_username(value: str) -> str:
         raise ValueError("Username contains inappropriate language, please choose another")
 
     return value
+
+
+# very common password parts, checked after leetspeak so "P@ssw0rd" counts as "password"
+WEAK_PASSWORD_PARTS = (
+    "password",
+    "passw0rd",
+    "qwerty",
+    "letmein",
+    "welcome",
+    "iloveyou",
+    "changeme",
+    "123456",
+    "abc123",
+    "admin",
+    "student",
+    "campus",
+)
+
+
+def _alnum_forms(value: str) -> set[str]:
+    return {re.sub(r"[^a-z0-9]", "", text) for text in _variants(value)}
+
+
+def weak_password_reason(password: str) -> str | None:
+    forms = _alnum_forms(password)
+
+    if any(part in form for part in WEAK_PASSWORD_PARTS for form in forms):
+        return "Password is too common, choose something less predictable"
+
+    return None

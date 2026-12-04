@@ -9,8 +9,8 @@ from services import auth_service, rate_limit
 
 
 class FakeLogin:
-    def __init__(self, email, password):
-        self.email = email
+    def __init__(self, username, password):
+        self.username = username
         self.password = MagicMock()
         self.password.get_secret_value.return_value = password
 
@@ -46,10 +46,10 @@ class LoginTests(unittest.TestCase):
         with (
             patch.object(auth_service, "get_connection", return_value=manager),
             patch.object(auth_service, "verify_password", side_effect=fake_verify),
-            patch.object(auth_service, "create_session", return_value="token"),
+            patch.object(auth_service, "create_session", return_value=("token", "refresh")),
             patch.object(auth_service, "public_user", return_value={"id": 1}),
         ):
-            result = auth_service.AuthService().login(FakeLogin("A@x.edu", password))
+            result = auth_service.AuthService().login(FakeLogin("A_user", password))
 
         return result, conn
 
@@ -66,7 +66,7 @@ class LoginTests(unittest.TestCase):
             self.login("nope", row())
 
         self.assertEqual(caught.exception.status_code, 401)
-        self.assertEqual(len(rate_limit.LOGIN_FAILURES._hits["a@x.edu"]), 1)
+        self.assertEqual(len(rate_limit.LOGIN_FAILURES._hits["a_user"]), 1)
 
     def test_unknown_email_gets_the_same_error(self):
         with self.assertRaises(HTTPException) as caught:
@@ -76,7 +76,7 @@ class LoginTests(unittest.TestCase):
 
     def test_account_is_rate_limited_after_ten_failures(self):
         for _ in range(10):
-            rate_limit.LOGIN_FAILURES.hit("a@x.edu")
+            rate_limit.LOGIN_FAILURES.hit("a_user")
 
         with self.assertRaises(HTTPException) as caught:
             self.login("pw", row(), row())

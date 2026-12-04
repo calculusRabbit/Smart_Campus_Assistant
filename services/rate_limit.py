@@ -95,6 +95,11 @@ class KeyedLimiter:
 
             return wait
 
+    def clear(self, key: str) -> None:
+        # forget a key's history (e.g. after successful login or password reset)
+        with self._lock:
+            self._hits.pop(key, None)
+
 
 def limit_per_client(limiter: KeyedLimiter, message: str) -> Callable[[Request], None]:
     def dependency(request: Request) -> None:
@@ -128,9 +133,31 @@ limit_captcha = limit_per_client(
 # failed passwords per account: 10 per 15 minutes
 LOGIN_FAILURES = KeyedLimiter(10, 900)
 
+# CAPTCHA required after 3 failed password attempts for a username, or 10 from one IP within 15 mins
+# higher IP cap decreases punishing students sharing same campus NAT public IP)
+LOGIN_CAPTCHA_USER = KeyedLimiter(3, 900)
+LOGIN_CAPTCHA_IP = KeyedLimiter(10, 900)
+
+# password reset email limits
+RESET_USER_LIMIT = KeyedLimiter(3, 3600)
+RESET_IP_LIMIT = KeyedLimiter(10, 3600)
+
+
+def client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
 # per-student cap, so one account can't use up shared Studid budget
 STUDID_START_LIMIT = KeyedLimiter(5, 600)
 STUDID_CHECK_LIMIT = KeyedLimiter(30, 60)
 
 # manual review requests and document uploads per student
 MANUAL_LIMIT = KeyedLimiter(10, 3600)
+# OTP email verification: caps per student and per recipient address
+# so the app can't be used to flood someone's mailbox or use up mailjet quota
+OTP_STUDENT_LIMIT = KeyedLimiter(15, 86400)
+OTP_RECIPIENT_LIMIT = KeyedLimiter(5, 3600)
+limit_otp_client = limit_per_client(
+    KeyedLimiter(30, 3600),
+    "Too many verification emails requested. Try again later.",
+)

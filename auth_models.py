@@ -19,6 +19,7 @@ from services.username_policy import (
     validate_display_name,
     validate_full_name,
     validate_student_username,
+    weak_password_reason,
 )
 
 
@@ -36,6 +37,34 @@ def normalize_email(value: str) -> str:
 type AccountEmail = Annotated[EmailStr, AfterValidator(normalize_email)]
 
 
+def check_new_password(value: SecretStr) -> SecretStr:
+    password = value.get_secret_value()
+    special = " !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
+    if not all(
+        (
+            any("A" <= c <= "Z" for c in password),
+            any("a" <= c <= "z" for c in password),
+            any("0" <= c <= "9" for c in password),
+            any(c in special for c in password),
+        )
+    ):
+        raise ValueError("Password requires uppercase, lowercase, digit and special character")
+
+    reason = weak_password_reason(password)
+
+    if reason:
+        raise ValueError(reason)
+
+    return value
+
+
+type NewPassword = Annotated[
+    SecretStr,
+    Field(min_length=8, max_length=128),
+    AfterValidator(check_new_password),
+]
+
+
 class SignupRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")  # reject extra JSON fiellds
 
@@ -48,7 +77,6 @@ class SignupRequest(BaseModel):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)
     ]
     last_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
-    email: AccountEmail
     dob: date
     zipcode: str | None = Field(default=None, pattern=r"^[0-9]{5}(-[0-9]{4})?$")
     latitude_approx: float | None = Field(default=None, ge=-90, le=90, allow_inf_nan=False)
@@ -60,7 +88,7 @@ class SignupRequest(BaseModel):
     minors: list[
         Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
     ] = Field(default_factory=list, max_length=20)
-    password: SecretStr = Field(min_length=8, max_length=128)
+    password: NewPassword
     interests: list[Interest] = Field(default_factory=list, max_length=50)
     scorecard_id: int = Field(gt=0)
     captcha: str = Field(max_length=8192)
@@ -75,9 +103,6 @@ class SignupRequest(BaseModel):
     def validate_names(cls, value: str) -> str:
         return validate_display_name(value)
 
-    @field_validator("password")
-    @classmethod
-    def validate_password(cls, value: SecretStr) -> SecretStr:
         password = value.get_secret_value()
         special = " !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
         if not all(
@@ -100,6 +125,15 @@ class SignupRequest(BaseModel):
 
         if len({minor.casefold() for minor in self.minors}) != len(self.minors):
             raise ValueError("Each minor can only be added once")
+
+        return self
+
+        reason = weak_password_reason(
+            self.password.get_secret_value(),
+        )
+
+        if reason:
+            raise ValueError(reason)
 
         return self
 
@@ -138,8 +172,9 @@ class SignupRequest(BaseModel):
 class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    email: AccountEmail
+    username: str = Field(min_length=5, max_length=30)
     password: SecretStr = Field(min_length=8, max_length=128)
+    captcha: str | None = Field(default=None, max_length=8192)
 
 
 class ReauthenticateRequest(BaseModel):
@@ -150,3 +185,24 @@ class ReauthenticateRequest(BaseModel):
 
 class DeactivateRequest(ReauthenticateRequest):
     captcha: str = Field(max_length=8192)
+
+
+class ChangePasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: SecretStr = Field(min_length=8, max_length=128)
+    new_password: NewPassword
+
+
+class ResetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    username: str = Field(min_length=5, max_length=30)
+    captcha: str = Field(max_length=8192)
+
+
+class ResetConfirmRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=20, max_length=200)
+    new_password: NewPassword
