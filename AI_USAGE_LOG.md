@@ -826,6 +826,57 @@ Please scan the digest carefully and give changes with before/after code snippet
 ---
 
 
+## Entry 19: Prototype 4 - Frontend redesign, themes, calendar dashboard and group chat
+
+* **Date:** November - December 2026
+* **Team Member:** Vu Nguyen
+* **Tool Used:** Claude and ChatGPT (free accounts, they run out of tokens fast so I used 3)
+* **Associated Pull Requests:** #116, #118
+* **Associated Feature Branches:** `feature/frontend-redesign`, `feature/group-chat-ui`
+
+### Exact Prompt Submitted:
+
+> “I would like to change our font whole whole weebsite, how can i do it, i coundnt find in config, where i can find that parameter or have to be donwload different library”
+
+> “Theming: it has its own CSS, so I'd have to override it to follow your 3 themes (light, dark, color-blind). Dark mode with a library calendar is where it usually looks off. is it easy to overwrite?”
+
+> “yea try use full calendar to see then and also remove/add dropdown, do we have any built in calendar in CSS or Javascript”
+
+> “hmm how about we make side bar a bit smaller, and make front text of calendar smaller what do you think, i will change my number to see”
+
+> “CSS should i use by text or reference from like famous popular modern color nuymber that i get from website?”
+
+> “do research pls give me all CSS modern color make my website look super modern and nice"
+
+### AI Output Summary & Code Generated:
+
+- The AI wrote the three themes (light, dark, Color-safe) using shared CSS color variables.
+- It restyled the login, sign up, profile, verification, top bar, dashboard, reviews, professor and appointments pages.
+- It added a FullCalendar week view for the class schedule on the dashboard, and moved the nav links into one dropdown.
+- It generated the basic group chat page (list, search, messages).
+- It switched the font to Roboto Mono and renamed the theme to "Color-safe".
+
+### Human Review, Refactoring & Modifications Made:
+
+- Picked the colors from the Radix Colors palette and added a comment in the code saying where they came from.
+- Wanted the new look to stay close to the old layout, so I tried a few sidebar and calendar sizes until it looked right.
+- Decided the calendar only shows weekdays and the menu goes in a dropdown.
+- Read the code again before each commit and asked for simpler parts when I did not understand them.
+- Asked Fai first to make sure nobody was already building group chat.
+- Picked the name "Color-safe" myself.
+- AI generated group chat front end but look not nice in layout, i kinda used facebook messgener idea layout to use on our frontend group chat, check each feat group chat frontend such as seen message, scroll down, etc
+
+### Verification & Testing Method:
+
+- Opened the app in my browser and went through every page in light, dark and Color-safe mode. I clicked all the buttons, the menu, the calendar, the group chat and the forms, and tried to break them.
+- Ran the axe accessibility scan on all pages in all 3 themes.
+- Added an e2e test for the calendar.
+- Prettier, ESLint and `vite build` pass in CI.
+
+
+---
+
+
 ## Audit Certification
 I certify as Team Lead that all entries above accurately represent AI usage within this project phase, all prompts have been recorded, and all code has been validated by human review and automated testing.
 
