@@ -38,7 +38,24 @@ for (const theme of themes) {
 
     test("axe scan /signup", async ({ page }) => {
       await page.goto("/signup");
+      // a half good password, so the password rules show both the done and missing colors
+      await page.getByPlaceholder("Password", { exact: true }).fill("Ky");
+      await expect(page.getByText("A special character")).toBeVisible();
       await scan(page, theme + " /signup");
+    });
+
+    test("axe scan /forgot-password and /reset-password", async ({ page }) => {
+      await page.goto("/forgot-password");
+      await expect(
+        page.getByRole("heading", { name: "Reset password" }),
+      ).toBeVisible();
+      await scan(page, theme + " /forgot-password");
+
+      await page.goto("/reset-password#token=not-a-real-token");
+      await expect(
+        page.getByRole("heading", { name: "Choose a new password" }),
+      ).toBeVisible();
+      await scan(page, theme + " /reset-password");
     });
 
     test("axe scan /dashboard", async ({ page }) => {

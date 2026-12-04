@@ -37,6 +37,22 @@ test("sign up needs the password to match", async ({ page }) => {
   await expect(page).toHaveURL("/signup");
 });
 
+test("sign up shows which password rules are done", async ({ page }) => {
+  await page.goto("/signup");
+  const password = page.getByPlaceholder("Password", { exact: true });
+  const rules = page.getByRole("list", { name: "Password rules" });
+
+  // the list only shows after the user starts typing
+  await expect(rules).toBeHidden();
+
+  await password.fill("Ky");
+  await expect(rules.getByText("An uppercase letter")).toContainText("done");
+  await expect(rules.getByText("A special character")).toContainText("missing");
+
+  await password.fill("Campus_2026!");
+  await expect(rules.getByText("missing")).toHaveCount(0);
+});
+
 test("profile page has the deactivate form with password and captcha", async ({
   page,
 }) => {
@@ -50,10 +66,18 @@ test("profile page has the deactivate form with password and captcha", async ({
   await expect(page.locator("altcha-widget")).toBeVisible();
 });
 
-test("student verification page opens from the profile", async ({ page }) => {
+test("verified student cannot open the verification page", async ({ page }) => {
   await login(page);
-  await openFromMenu(page, "Profile");
-  await page.getByRole("button", { name: "Student verification" }).click();
+  await expect(page).toHaveURL("/dashboard");
+
+  await page.goto("/verification");
+  await expect(page).toHaveURL("/dashboard");
+});
+
+test("not verified student is sent to the verification page", async ({
+  page,
+}) => {
+  await login(page, PENDING);
 
   await expect(page).toHaveURL("/verification");
   await expect(
@@ -63,10 +87,8 @@ test("student verification page opens from the profile", async ({ page }) => {
 
 test("not verified student cannot open reviews", async ({ page }) => {
   await login(page, PENDING);
-  await expect(page).toHaveURL("/dashboard");
+  await expect(page).toHaveURL("/verification");
 
-  await openFromMenu(page, "Reviews");
-  await expect(
-    page.getByText("Student verification is required"),
-  ).toBeVisible();
+  await page.goto("/reviews");
+  await expect(page).toHaveURL("/verification");
 });
