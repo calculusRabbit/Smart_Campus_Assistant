@@ -106,3 +106,10 @@
     justify-content: center;
   }
 }
+
+/* logo in the top left, replaces the Smart Campus text */
+.logo {
+  display: block;
+  width: 36px;
+  height: 36px;
+}

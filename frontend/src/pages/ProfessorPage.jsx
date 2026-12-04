@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import ReviewExplorer from "../components/ReviewExplorer";
 import {
   getUser,
   getReviews,
@@ -386,6 +387,7 @@ export default function ProfessorPage({ goTo, professorId }) {
             No reviews yet. Be the first to write one!
           </p>
         )}
+        <ReviewExplorer kind="educational" instructorId={professorId} />
       </div>
     </div>
   );

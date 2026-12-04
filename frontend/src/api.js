@@ -534,3 +534,69 @@ export async function sendGroupMessage(groupId, text) {
   sampleMessages.push(message);
   return message;
 }
+
+function toQuery(params) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === "" || value === null || value === undefined) continue;
+    if (Array.isArray(value)) value.forEach((item) => query.append(key, item));
+    else query.set(key, String(value));
+  }
+  return query.toString();
+}
+
+// reviews from the backend: app reviews plus live RateMyProfessors reviews
+export async function fetchReviews(params) {
+  const response = await apiFetch(`/reviews?${toQuery(params)}`);
+  return response.json();
+}
+
+export async function fetchReviewOptions() {
+  const response = await apiFetch("/reviews/options");
+  return response.json();
+}
+
+export async function searchReviewTargets(q) {
+  const response = await apiFetch(`/reviews/search?${toQuery({ q })}`);
+  return response.json();
+}
+
+export async function fetchCourseInstructors(courseId) {
+  const response = await apiFetch(`/reviews/courses/${courseId}/instructors`);
+  const data = await response.json();
+  return data.instructors;
+}
+
+// { instructorId: { instructor_id, average, count } } from app reviews only
+export async function fetchInstructorAverages() {
+  const response = await apiFetch("/reviews/averages");
+  const data = await response.json();
+  return Object.fromEntries(
+    data.averages.map((row) => [row.instructor_id, row]),
+  );
+}
+
+export async function compareProfessors(instructorIds, courseId) {
+  const query = toQuery({ instructor_ids: instructorIds, course_id: courseId });
+  const response = await apiFetch(`/reviews/compare?${query}`);
+  return response.json();
+}
+
+export async function postReview(review) {
+  const response = await apiFetch("/reviews", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(review),
+  });
+  return response.json();
+}
+
+// value is 1 for upvote, -1 for downvote and 0 to remove your vote
+export async function castVote(reviewId, value) {
+  const response = await apiFetch(`/reviews/${reviewId}/vote`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ value }),
+  });
+  return response.json();
+}

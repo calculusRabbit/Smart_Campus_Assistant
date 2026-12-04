@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { logout } from "../api";
 import ThemeToggle from "./ThemeToggle";
-import { BRAND_START, BRAND_END, NAV_LINKS } from "../config";
+import { NAV_LINKS } from "../config";
+import logo from "../assets/logo.png";
 import styles from "./NavBar.module.css";
 
 // top bar shown on every page after login
@@ -43,8 +44,12 @@ export default function NavBar({ goTo }) {
 
   return (
     <nav className={styles.nav}>
-      <button className={styles.brand} onClick={() => goTo("dashboard")}>
-        {BRAND_START} <span className={styles.brandAccent}>{BRAND_END}</span>
+      <button
+        className={styles.brand}
+        onClick={() => goTo("dashboard")}
+        aria-label="Smart Campus Assistant, go to dashboard"
+      >
+        <img className={styles.logo} src={logo} alt="" />
       </button>
       <div className={styles.right}>
         <ThemeToggle />
