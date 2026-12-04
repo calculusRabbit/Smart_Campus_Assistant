@@ -484,6 +484,11 @@ Interactive request and response schemas are available at `/docs`.
 | POST | `/ml/predict-event` | Predict categories for an event title and description |
 | POST | `/appointments` | Submit a professor appointment request |
 | GET | `/students/{student_id}/appointments` | List a student's appointment requests |
+| GET | `/reviews` | App and RateMyProfessors reviews; sort, filter, search and scoring options |
+| GET | `/reviews/search` | Find professors, courses, dining and resources to review |
+| GET | `/reviews/compare` | Side-by-side professor stats, optionally for one course |
+| POST | `/reviews` | Post a review (professor, dining or resource) |
+| POST | `/reviews/{review_id}/vote` | Upvote, downvote or clear a vote |
 
 ### Accounts and Verification
 

@@ -22,5 +22,10 @@ faiss-cpu
 PyJWT>=2.15.1,<3
 pwdlib[argon2]
 email-validator
-altcha==2.5.0
+altcha==2.3.0
 python-multipart
+
+
+# RMP APIs
+RateMyProfessorAPI==1.3.6
+RateMyProfessor-Database-APIs==1.1.1

@@ -547,6 +547,341 @@ def insert_all(cur: psycopg.Cursor):  # noqa: C901 - done since this is a dev sc
 
 
 
+# ===== v0.7 additions: more reviews, past terms, extra instructors, appointments, chat =====
+PAST_TERMS = [
+    ("Spring 2026", 2026, "2026-01-12", "2026-05-08"),
+    ("Fall 2025", 2025, "2025-08-18", "2025-12-05"),
+    ("Spring 2025", 2025, "2025-01-13", "2025-05-09"),
+    ("Fall 2024", 2024, "2024-08-19", "2024-12-06"),
+    ("Fall 2022", 2022, "2022-08-15", "2022-12-02"),
+]
+TAGS = {
+    "edu": (
+        ["clear lectures", "helpful office hours", "fair grading", "extra credit", "engaging",
+         "would take again"],
+        ["tough grader", "lots of homework", "exam heavy", "attendance mandatory",
+         "hard to reach"],
+    ),
+    "dining": (
+        ["would eat here again", "good value", "fast service", "large portions", "fresh", "clean"],
+        ["long wait", "overpriced", "small portions", "bland"],
+    ),
+    "resource": (
+        ["helpful staff", "easy to find", "reliable", "responsive"],
+        ["crowded", "outdated", "slow response", "confusing"],
+    ),
+}
+REVIEW_TEXT = {
+    "pos": [
+        ("Really solid experience", "Would recommend it to other students. It all just worked."),
+        ("Great, would go back", "Consistently good. Better than I expected."),
+    ],
+    "mid": [
+        ("It was fine overall", "Some good parts and some not so good. Nothing special."),
+        ("Decent but uneven", "Hit or miss depending on the day. Could use improvement."),
+    ],
+    "neg": [
+        ("Would not recommend", "Several problems and little follow-up. Expect frustration."),
+        ("Disappointing", "Did not meet expectations and nobody seemed to care."),
+    ],
+}
+
+DIETS = ["halal", "vegan", "vegetarian", "hindu", "pescetarian", "kosher",
+         "lactose-intolerant", "gluten-free"]
+RESOURCE_TYPES = ["academic", "campus facilities", "tech support", "parking", "internet/WiFi",
+                  "management", "club/org", "fundraising"]
+CLASS_TIMINGS = [{"days": [2, 4], "times": [["11:00", "12:15"]]},
+                 {"days": [0, 1, 3, 5, 6], "times": []}]
+
+
+def make_anon_username() -> str:
+    return (f"{random.choice(anon_username_fields).title()}_"
+            f"{random.choice(anon_username_fields).title()}"
+            f"{random.randint(0,9)}{random.randint(0,9)}")
+
+
+def pick_rating(bias: float = 0.0) -> float:
+    return float(min(5, max(1, round(random.gauss(3.6 + bias, 1.0) * 2) / 2)))
+
+
+def past_time() -> datetime:  # skewed toward recent, up to about 6 years back
+    days = int(2200 * random.random() ** 2)
+    return now - timedelta(days=days, seconds=random.randint(0, 86399))
+
+
+def pick_tags(group: str, rating: float) -> list[str]:
+    good, bad = TAGS[group]
+    if rating >= 4:
+        return random.sample(good, random.randint(1, 3))
+    if rating < 2.5:
+        return random.sample(bad, random.randint(1, 3))
+    return random.sample(good, 1) + random.sample(bad, 1)
+
+
+def add_review(cur, student_id, school_id, group, rating, when) -> int:
+    band = "pos" if rating >= 4 else "mid" if rating >= 2.5 else "neg"
+    title, comment = random.choice(REVIEW_TEXT[band])
+    anonymous = random.random() < 0.5
+    deleted = min(now, when + timedelta(days=1)) if random.random() < 0.02 else None
+    return insert(
+        cur,
+        "INSERT INTO Reviews_generic (student_id, school_id, rating, review_tags, review_title, "
+        "review_comment, anonymous, anonymous_username, submitted, deleted_timestamp) "
+        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING review_id",
+        (student_id, school_id, rating, pick_tags(group, rating), title, comment, anonymous,
+         make_anon_username() if anonymous else None, when, deleted),
+    )
+
+
+def add_past_terms(cur, school_ids) -> None:
+    for school_id in school_ids:
+        for name, year, start, end in PAST_TERMS:
+            insert(cur, "INSERT INTO Sessions (school_id, session_name, academic_year, "
+                   "session_start, session_end) VALUES (%s,%s,%s,%s,%s) RETURNING session_id",
+                   (school_id, name, year, start, end))
+
+
+def add_extra_instructors(cur) -> None:
+    """Two more instructors per department, teaching its course in every term."""
+    cur.execute("""SELECT d.department_id, d.school_id, c.course_id,
+                          (SELECT l.location_id FROM Locations l WHERE l.school_id = d.school_id
+                           ORDER BY l.location_id LIMIT 1)
+                   FROM Departments d JOIN Courses c ON c.department_id = d.department_id""")
+    crn = 20000
+    for dept_id, school_id, course_id, location_id in cur.fetchall():
+        for k in range(2):
+            insert(cur, "INSERT INTO Instructors (instructor_fname, instructor_lnames, "
+                   "instructor_department, instructor_email, instructor_office, instructor_hours) "
+                   "VALUES (%s,%s,%s,%s,%s,%s) RETURNING instructor_id",
+                   ("TestFname", f"Test last name {k + 2}", dept_id,
+                    f"test.prof{k+1}_{dept_id}@testuniversity.edu", location_id,
+                    Jsonb([{"days": [1, 3], "times": [["13:00", "14:30"]]}])))
+        cur.execute("SELECT instructor_id FROM Instructors WHERE instructor_department = %s",
+                    (dept_id,))
+        instructors = [row[0] for row in cur.fetchall()]
+        cur.execute("SELECT session_id FROM Sessions WHERE school_id = %s", (school_id,))
+        for (session_id,) in cur.fetchall():
+            for instructor_id in instructors:
+                crn += 1
+                cur.execute("INSERT INTO Offerings (course_crn, course_id, location_id, "
+                            "offering_session, class_timings, school_id, primary_instructor) "
+                            "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                            (str(crn), course_id, location_id, session_id,
+                             Jsonb(CLASS_TIMINGS), school_id, instructor_id))
+
+
+def group_by_school(rows) -> dict:
+    grouped: dict = {}
+    for school_id, *rest in rows:
+        grouped.setdefault(school_id, []).append(tuple(rest))
+    return grouped
+
+
+def add_educational(cur, student_id, school_id, offerings, bias, used) -> tuple | None:
+    offering_id, dept_id, instructor_id, end = random.choice(offerings)
+    key = (student_id, offering_id, instructor_id, dept_id)
+    if key in used:
+        return None
+    used.add(key)
+    bias.setdefault(instructor_id, random.uniform(-1, 1))
+    rating = pick_rating(bias[instructor_id])
+    when = min(now - timedelta(minutes=5), end + timedelta(days=random.randint(0, 45)))
+    review_id = add_review(cur, student_id, school_id, "edu", rating, when)
+    cur.execute("INSERT INTO Reviews_educational (review_id, student_id, offering_id, "
+                "instructor_id, department_id, class_method, student_tips) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                (review_id, student_id, offering_id, instructor_id, dept_id,
+                 random.choice(("in-person", "hybrid", "online", "online with in-person exams")),
+                 "start homework early, go to office hours"))
+    return review_id, when, rating
+
+
+def add_dining(cur, student_id, school_id, dining_ids, items_by_dining) -> tuple:
+    dining_id = random.choice(dining_ids)
+    items = random.sample(items_by_dining[dining_id], random.randint(1, 3))
+    rating, when = pick_rating(), past_time()
+    review_id = add_review(cur, student_id, school_id, "dining", rating, when)
+    low = random.randint(5, 30)
+    flag = lambda: random.choice((True, False))  # noqa: E731
+    cur.execute(
+        "INSERT INTO Reviews_dining (review_id, dining_id, ordered_items, diner_count, "
+        "spent_range, order_method, cleanliness_rating, service_rating, spiciness_rating, "
+        "recommended_food, avoid_food, accommodates_diets, drive_through, quick_service, "
+        "recommend_couples, recommend_groups) "
+        "VALUES (%s,%s,%s,%s,%s::int4range,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+        (review_id, dining_id, items, random.randint(1, 4), f"[{low},{low + 11})",
+         random.choice(("dine-in", "drive-through", "pickup", "delivery", "other app delivery")),
+         random.randint(2, 10) / 2, random.randint(2, 10) / 2, random.randint(2, 10) / 2,
+         items[:1], random.sample(items_by_dining[dining_id], random.randint(0, 1)),
+         random.sample(DIETS, random.randint(0, 3)), flag(), flag(), flag(), flag()))
+    return review_id, when, rating
+
+
+def add_resource(cur, student_id, school_id) -> tuple:
+    rating, when = pick_rating(), past_time()
+    review_id = add_review(cur, student_id, school_id, "resource", rating, when)
+    cur.execute("INSERT INTO Reviews_resources (review_id, resource_type, campus_staff) "
+                "VALUES (%s,%s,%s)", (review_id, random.choice(RESOURCE_TYPES), ["test staff"]))
+    return review_id, when, rating
+
+
+def add_votes_and_replies(cur, reviews, student_ids) -> None:
+    for review_id, author, when, rating in reviews:
+        others = [sid for sid in student_ids if sid != author]
+        span = max(1, int((now - when).total_seconds()))
+        for voter in random.sample(others, min(len(others), random.choice((0, 1, 2, 3, 5, 8)))):
+            cur.execute("INSERT INTO Review_votes (review_id, voter_id, is_upvote, vote_time) "
+                        "VALUES (%s,%s,%s,%s)",
+                        (review_id, voter, random.random() < 0.35 + rating / 10,
+                         when + timedelta(seconds=random.randint(0, span))))
+        if others and random.random() < 0.25:
+            anonymous = random.random() < 0.5
+            cur.execute("INSERT INTO Review_replies (review_id, replier_id, anonymous_reply, "
+                        "anonymous_username, reply_content, reply_time) "
+                        "VALUES (%s,%s,%s,%s,%s,%s)",
+                        (review_id, random.choice(others), anonymous,
+                         make_anon_username() if anonymous else None,
+                         random.choice(("Same experience here.", "Did the TA help?", "Thanks!")),
+                         when + timedelta(seconds=random.randint(0, span))))
+
+
+def add_reviews(cur) -> None:
+    cur.execute("""SELECT o.school_id, o.offering_id, c.department_id, o.primary_instructor,
+                          s.session_end
+                   FROM Offerings o JOIN Courses c ON c.course_id = o.course_id
+                   JOIN Sessions s ON s.session_id = o.offering_session
+                   WHERE o.primary_instructor IS NOT NULL""")
+    offerings = group_by_school(
+        (school, off, dept, instr, datetime(end.year, end.month, end.day, tzinfo=UTC))
+        for school, off, dept, instr, end in cur.fetchall())
+    cur.execute("SELECT e.school_id, e.student_id FROM Enrolments e")
+    students = [(sid, school) for school, sid in cur.fetchall()]
+    cur.execute("SELECT l.school_id, dn.dining_id FROM Dining dn "
+                "JOIN Locations l ON l.location_id = dn.location_id")
+    grouped = group_by_school(cur.fetchall())
+    dining = {school: [d for (d,) in rows] for school, rows in grouped.items()}
+    cur.execute("SELECT dining_id, item_name FROM Dining_items")
+    items_by_dining: dict = {}
+    for dining_id, name in cur.fetchall():
+        items_by_dining.setdefault(dining_id, []).append(name)
+    bias: dict = {}
+    cur.execute("SELECT student_id, offering_id, instructor_id, department_id "
+                "FROM Reviews_educational")
+    used: set = set(cur.fetchall())
+    new_reviews = []
+    for student_id, school_id in students:
+        for _ in range(8):
+            kind = random.choices(["edu", "dining", "resource"], [4, 2, 2])[0]
+            if kind == "edu" and offerings.get(school_id):
+                made = add_educational(
+                    cur, student_id, school_id, offerings[school_id], bias, used)
+            elif kind == "dining" and dining.get(school_id):
+                made = add_dining(cur, student_id, school_id, dining[school_id], items_by_dining)
+            else:
+                made = add_resource(cur, student_id, school_id)
+            if made:
+                new_reviews.append((made[0], student_id, made[1], made[2]))
+    add_votes_and_replies(cur, new_reviews, [sid for sid, _ in students])
+
+
+def add_appointments(cur) -> None:
+    cur.execute("SELECT d.school_id, i.instructor_id FROM Instructors i "
+                "JOIN Departments d ON d.department_id = i.instructor_department")
+    instructors = {k: [i for (i,) in v] for k, v in group_by_school(cur.fetchall()).items()}
+    cur.execute("SELECT school_id, student_id FROM Enrolments")
+    for school_id, student_id in cur.fetchall():
+        for _ in range(random.randint(1, 3)):
+            cur.execute("INSERT INTO appointments (student_id, instructor_id, appointment_date, "
+                        "appointment_time, reason, status) VALUES (%s,%s,%s,%s,%s,%s)",
+                        (student_id, random.choice(instructors[school_id]),
+                         (now + timedelta(days=random.randint(-20, 20))).date(),
+                         f"{random.randint(9, 16):02d}:00",
+                         "Dummy appointment: question about coursework",
+                         random.choice(("pending", "approved", "rejected", "cancelled"))))
+
+
+def add_chats(cur) -> None:
+    cur.execute("SELECT e.school_id, st.username FROM Enrolments e "
+                "JOIN Students st ON st.student_id = e.student_id "
+                "ORDER BY e.school_id, st.username")
+    for school_id, rows in group_by_school(cur.fetchall()).items():
+        names = [name for (name,) in rows]
+        if len(names) < 2:
+            continue
+        group = insert(cur, "INSERT INTO chat_conversations (school_id, conversation_type, "
+                       "conversation_name, created_by) VALUES (%s,'group',%s,%s) "
+                       "RETURNING conversation_id",
+                       (school_id, f"Test study group {school_id}", names[0]))
+        for index, name in enumerate(names):
+            cur.execute("INSERT INTO chat_members (conversation_id, username, member_role) "
+                        "VALUES (%s,%s,%s)", (group, name, "owner" if index == 0 else "member"))
+        count = random.randint(5, 15)
+        for index in range(count):
+            cur.execute("INSERT INTO chat_messages (conversation_id, sender_username, "
+                        "message_text, sent_at) VALUES (%s,%s,%s,%s)",
+                        (group, random.choice(names), f"Test group message {index}",
+                         now - timedelta(minutes=(count - index) * random.randint(3, 60))))
+        first, second = sorted(names[:2])
+        direct = insert(cur, "INSERT INTO chat_conversations (school_id, conversation_type, direct_user_1, direct_user_2, created_by) " \
+        "VALUES (%s,'direct',%s,%s,%s) RETURNING conversation_id", (school_id, first, second, first))
+        for name in (first, second):
+            cur.execute("INSERT INTO chat_members (conversation_id, username) VALUES (%s,%s)",
+                        (direct, name))
+        for index in range(4):
+            cur.execute("INSERT INTO chat_messages (conversation_id, sender_username, "
+                        "message_text, sent_at) VALUES (%s,%s,%s,%s)",
+                        (direct, (first, second)[index % 2], f"Test direct message {index}",
+                         now - timedelta(minutes=(5 - index) * 7)))
+
+
+def random_vector() -> str:
+    return "[" + ",".join(f"{random.uniform(-1, 1):.4f}" for _ in range(384)) + "]"
+
+
+def add_events_and_vectors(cur) -> None:
+    cur.execute("SELECT e.school_id, st.username FROM Enrolments e "
+                "JOIN Students st ON st.student_id = e.student_id ORDER BY e.school_id")
+    for school_id, rows in group_by_school(cur.fetchall()).items():
+        cur.execute("SELECT location_id FROM Locations WHERE school_id = %s "
+                    "ORDER BY location_id LIMIT 1", (school_id,))
+        location = cur.fetchone()
+        cur.execute("INSERT INTO Events (event_name, time_recurring, event_location, "
+                    "event_description, event_creator, event_tags, public_cost, student_cost) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (f"Weekly test meetup {school_id}",
+                     Jsonb({"days": [1, 3], "times": [["18:00", "19:00"]]}),
+                     location[0] if location else None, "Recurring test event", rows[0][0],
+                     ["test", "recurring"], 0.00, 0.00))
+    cur.execute("SELECT event_id FROM Events")
+    for (event_id,) in cur.fetchall():
+        cur.execute("INSERT INTO Event_embeddings (event_id, embedding, embed_text_hash, "
+                    "model_name) VALUES (%s,%s::vector,%s,%s)",
+                    (event_id, random_vector(), f"{random.getrandbits(128):032x}", "dummy-model"))
+    cur.execute("SELECT data_type FROM information_schema.columns "
+                "WHERE table_name = 'scraped_information' AND column_name = 'source_urls'")
+    urls_are_array = cur.fetchone()[0] == "ARRAY"
+    for index in range(5):
+        url = f"https://test.edu/page{index}"
+        cur.execute("INSERT INTO Scraped_information (source_urls, content, embedding, "
+                    "information_title, content_hash) VALUES (%s,%s,%s::vector,%s,%s)",
+                    ([url] if urls_are_array else url, f"Dummy scraped chunk {index}",
+                     random_vector(), f"Dummy page {index}", f"{random.getrandbits(128):032x}"))
+
+
+def insert_extra(cur: psycopg.Cursor) -> None:
+    """Everything added after v0.6.0. Runs after insert_all, inside the same transaction."""
+    cur.execute("SELECT school_id FROM Schools ORDER BY school_id")
+    add_past_terms(cur, [row[0] for row in cur.fetchall()])
+    add_extra_instructors(cur)
+    add_reviews(cur)
+    cur.execute("UPDATE Enrolments SET degree_level = "
+                "(ARRAY['Associate','Bachelor''s','Master''s','Doctoral'])"
+                "[1 + floor(random()*4)::int]")
+    add_appointments(cur)
+    add_chats(cur)
+    add_events_and_vectors(cur)
+
+
 def main():
     
     # if len(sys.argv) != 2:
@@ -582,6 +917,7 @@ def main():
                 erase_data(cur)
             
             insert_all(cur)
+            insert_extra(cur)
             conn.commit()
             print("Fresh dummy data inserted into database")
 
