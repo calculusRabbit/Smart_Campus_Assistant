@@ -21,4 +21,10 @@ e2e-prepare:
 e2e: e2e-prepare
 	cd frontend && npm run e2e
 
-.PHONY: test unit load e2e e2e-prepare
+# same e2e tests in webkit (safari's engine). first time: cd frontend && npx playwright install webkit
+# webkit refuses Secure cookies on plain http, so start the backend like this first:
+#   COOKIE_SECURE=false docker compose up -d backend
+e2e-safari: e2e-prepare
+	cd frontend && npm run e2e:safari
+
+.PHONY: test unit load e2e e2e-safari e2e-prepare
