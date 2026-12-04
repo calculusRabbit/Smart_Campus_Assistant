@@ -139,7 +139,14 @@ jobs:
             -U "$POSTGRES_USER" \
             -d "$POSTGRES_DB" \
             -f migrations/008_verification_flags_UP.sql
-
+          
+          psql -v 
+            ON_ERROR_STOP=1 
+            -h $POSTGRES_HOST 
+            -U $POSTGRES_USER 
+            -d $POSTGRES_DB 
+            -f migrations/009_review_cleanup_UP.sql
+          
           psql -v ON_ERROR_STOP=1 \
             -h "$POSTGRES_HOST" \
             -U "$POSTGRES_USER" \

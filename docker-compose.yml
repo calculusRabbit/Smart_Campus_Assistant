@@ -58,6 +58,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind  
+        source: ./migrations/009_review_cleanup_UP.sql
+        target: /docker-entrypoint-initdb.d/009-review-cleanup.sql
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ./migrations/010_student_messaging_UP.sql
         target: /docker-entrypoint-initdb.d/010-student-messaging.sql
