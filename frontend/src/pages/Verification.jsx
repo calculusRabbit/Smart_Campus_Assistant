@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { apiFetch, logout, refreshUser } from "../api";
+import NavBar from "../components/NavBar";
+import styles from "./Auth.module.css";
 
 export default function Verification({ goTo }) {
   const [status, setStatus] = useState(null);
@@ -407,8 +409,11 @@ export default function Verification({ goTo }) {
   }
 
   return (
-    <main style={{ maxWidth: 650, margin: "2rem auto" }}>
-      <h1>Student verification</h1>
+    <>
+      <NavBar goTo={goTo} />
+      <div className={styles.pageInner}>
+        <main className={styles.card + " " + styles.wide}>
+          <h1>Student verification</h1>
 
       <p>Institution: {status?.school || "Loading..."}</p>
       <p>Status: {status?.account_status || "Loading..."}</p>
@@ -570,16 +575,16 @@ export default function Verification({ goTo }) {
               Submit document
             </button>
           </form>
-        </section>
-      )}
 
       <button type="button" onClick={() => goTo("profile")} disabled={busy}>
         Account settings / delete account
       </button>
 
-      <button type="button" onClick={handleLogout} disabled={busy}>
+            <button type="button" onClick={handleLogout} disabled={busy}>
         Log out
       </button>
-    </main>
+        </main>
+      </div>
+    </>
   );
 }
