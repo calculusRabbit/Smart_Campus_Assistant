@@ -13,6 +13,7 @@ ALTER TABLE Authentications
     ADD COLUMN reason TEXT;
 
 -- until cloud delployment: private, small auth doc uploads stored in postgres db
+-- TODO: (preferably) move to storing docs in server file system 
 CREATE TABLE Authentication_documents (
     authentication_id INTEGER PRIMARY KEY REFERENCES Authentications(authentication_id) ON DELETE CASCADE,
     content BYTEA NOT NULL CHECK (octet_length(content) <= 5242880)

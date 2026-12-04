@@ -4,6 +4,7 @@ import NavBar from "../components/NavBar";
 import { interestOptions, MAX_TAG_WORDS } from "../interests";
 import styles from "./Auth.module.css";
 import DeactivateAccount from "../components/DeactivateAccount";
+import ChangePassword from "../components/ChangePassword";
 
 export default function Profile({ goTo }) {
   const user = getUser();
@@ -150,6 +151,8 @@ export default function Profile({ goTo }) {
           <button type="button" onClick={() => goTo("verification")}>
             Student verification
           </button>
+
+          <ChangePassword />
 
           <DeactivateAccount goTo={goTo} />
 

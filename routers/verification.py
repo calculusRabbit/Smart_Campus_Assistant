@@ -17,12 +17,18 @@ from auth import get_admin_user, get_current_user
 from auth_models import AccountEmail
 from database import get_connection
 from services.institution_service import (
-    get_institution,
+    get_enriched_institution,
     search_institutions,
 )
+from services.rate_limit import MANUAL_LIMIT, limit_institution_search, limit_otp_client
 from services.verification_service import (
+    cancel_otp,
+    cancel_studid,
     complete_otp,
     complete_studid,
+    flag_state,
+    manual_reason,
+    otp_status,
     require_manual,
     school_for,
     start_otp,
@@ -35,22 +41,45 @@ User = Annotated[dict, Depends(get_current_user)]
 Admin = Annotated[dict, Depends(get_admin_user)]
 
 
-@router.get("/institutions")
+@router.get("/institutions", dependencies=[Depends(limit_institution_search)])
 def institutions(q: str = Query(min_length=2, max_length=100)) -> list[dict[str, Any]]:
     return search_institutions(q.strip())
 
 
-@router.get("/institutions/{scorecard_id}")
+@router.get(
+    "/institutions/{scorecard_id}",
+    dependencies=[Depends(limit_institution_search)],
+)
 def institution(scorecard_id: int) -> dict[str, Any]:
-    return get_institution(scorecard_id)
+    return get_enriched_institution(scorecard_id)
+
+
+def _student_view(latest: dict[str, Any] | None) -> dict[str, Any] | None:
+    # students should only be able to see the verification outcome and the reviewer's note
+    if latest is None:
+        return None
+
+    message = latest["admin_message"]
+
+    if message and ": " in message:
+        message = message.split(": ", 1)[1]
+
+    return {"status": latest["status"], "method": latest["method"], "admin_message": message}
 
 
 @router.get("/verification")
-def verification_status(user: User, response: Response) -> dict[str, Any]:
+def verification_status(
+    user: User,
+    response: Response,
+) -> dict[str, Any]:
     with get_connection() as conn:
         school = school_for(conn, user["student_id"])
+
         student = conn.execute(
-            "SELECT account_status FROM Students WHERE student_id = %s",
+            """
+            SELECT account_status FROM Students
+            WHERE student_id = %s
+            """,
             (user["student_id"],),
         ).fetchone()
 
@@ -59,21 +88,41 @@ def verification_status(user: User, response: Response) -> dict[str, Any]:
 
         latest = conn.execute(
             """
-            SELECT status, method, reason, admin_message
-            FROM Authentications
+            SELECT status, method, reason, admin_message FROM Authentications
             WHERE student_id = %s
-            ORDER BY authentication_id DESC
-            LIMIT 1
+            ORDER BY authentication_id DESC LIMIT 1
             """,
             (user["student_id"],),
         ).fetchone()
 
+        otp = conn.execute(
+            """
+            SELECT * FROM Enrollment_otps
+            WHERE student_id = %s
+            """,
+            (user["student_id"],),
+        ).fetchone()
+
+        pending_sso = conn.execute(
+            """
+            SELECT verification_id FROM Studid_verifications
+            WHERE student_id = %s AND school_id = %s AND expires_at > CURRENT_TIMESTAMP
+            """,
+            (user["student_id"], school["school_id"]),
+        ).fetchone()
+
+        flag = flag_state(conn, user["student_id"], school["school_id"])
+
     response.headers["Cache-Control"] = "no-store"
 
     return {
+        "flag": flag,
         "school": school["school_name"],
+        "school_id": school["school_id"],
         "account_status": student["account_status"],
-        "verification": latest,
+        "verification": _student_view(latest),
+        "otp": otp_status(otp),
+        "studid_id": (str(pending_sso["verification_id"]) if pending_sso else None),
     }
 
 
@@ -82,38 +131,99 @@ class SendOtpRequest(BaseModel):
 
 
 class CheckOtpRequest(BaseModel):
+    challenge_id: UUID
     code: str = Field(pattern=r"^[0-9]{6}$")
 
 
-@router.post("/verification/otp/send")
-def send_otp(request: SendOtpRequest, user: User) -> dict[str, Any]:
+@router.post("/verification/otp/send", dependencies=[Depends(limit_otp_client)])
+def send_otp(
+    request: SendOtpRequest,
+    user: User,
+    response: Response,
+) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "no-store"
     return start_otp(user, str(request.email))
 
 
 @router.post("/verification/otp/check")
-def check_otp(request: CheckOtpRequest, user: User) -> dict[str, Any]:
-    return complete_otp(user, request.code)
+def check_otp(
+    request: CheckOtpRequest,
+    user: User,
+    response: Response,
+) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "no-store"
+
+    return complete_otp(
+        user,
+        request.code,
+        request.challenge_id,
+    )
+
+
+@router.delete("/verification/otp")
+def otp_cancel(
+    user: User,
+    response: Response,
+) -> dict[str, bool]:
+    response.headers["Cache-Control"] = "no-store"
+    return cancel_otp(user)
+
+
+@router.delete("/verification/studid/{verification_id}")
+def studid_cancel(
+    verification_id: UUID,
+    user: User,
+    response: Response,
+) -> dict[str, bool]:
+    response.headers["Cache-Control"] = "no-store"
+
+    return cancel_studid(
+        user,
+        verification_id,
+    )
+
+
+MAX_DOCUMENT_BYTES = 5 * 1024 * 1024
+
+
+def _limit_manual(student_id: int) -> None:
+    wait = MANUAL_LIMIT.reserve(str(student_id))
+
+    if wait:
+        raise HTTPException(
+            429,
+            "Too many manual verification requests. Please try again later.",
+            headers={"Retry-After": str(wait)},
+        )
 
 
 @router.post("/verification/manual")
 def manual_verification(user: User) -> dict[str, Any]:
+    _limit_manual(user["student_id"])
+
     with get_connection() as conn:
         return require_manual(
             conn,
             user["student_id"],
-            "manual verification requested",
+            manual_reason(conn, user["student_id"], "manual verification requested"),
         )
 
 
 @router.post("/verification/manual/document")
-async def upload_document(
+def upload_document(
     user: User,
     file: Annotated[UploadFile, File()],
 ) -> dict[str, str]:
-    content = await file.read(5 * 1024 * 1024 + 1)
-    await file.close()
+    # a plain (sync) endpoint runs in FastAPI's thread pool, so database work
+    # does not block the event loop
+    _limit_manual(user["student_id"])
 
-    if len(content) > 5 * 1024 * 1024:
+    try:
+        content = file.file.read(MAX_DOCUMENT_BYTES + 1)
+    finally:
+        file.file.close()
+
+    if len(content) > MAX_DOCUMENT_BYTES:
         raise HTTPException(400, "Maximum document size is 5 MiB")
 
     if not content.startswith(b"%PDF-"):
@@ -123,7 +233,7 @@ async def upload_document(
         require_manual(
             conn,
             user["student_id"],
-            "enrollment document submitted",
+            manual_reason(conn, user["student_id"], "enrollment document submitted"),
         )
         review = conn.execute(
             """
@@ -137,17 +247,12 @@ async def upload_document(
         ).fetchone()
 
         if review is None:
-            raise HTTPException(
-                409,
-                "No pending verification available",
-            )
+            raise HTTPException(409, "No pending verification available")
 
         conn.execute(
             """
-            INSERT INTO Authentication_documents (authentication_id, content)
-            VALUES (%s, %s)
-            ON CONFLICT (authentication_id) DO UPDATE
-            SET content = EXCLUDED.content
+            INSERT INTO Authentication_documents (authentication_id, content) VALUES (%s, %s)
+            ON CONFLICT (authentication_id) DO UPDATE SET content = EXCLUDED.content
             """,
             (review["authentication_id"], content),
         )
@@ -173,13 +278,16 @@ def pending_verifications(admin: Admin, response: Response) -> list[dict[str, An
             FROM Authentications a
             JOIN Students s USING (student_id)
             JOIN Users u USING (username)
-            JOIN Enrolments e
-              ON e.student_id = s.student_id AND e.is_primary
-            JOIN Schools sc USING (school_id)
+            JOIN LATERAL (
+                SELECT school_id FROM Enrolments
+                WHERE student_id = s.student_id
+                ORDER BY is_primary DESC, enrolment_id
+                LIMIT 1
+            ) e ON TRUE
+            JOIN Schools sc ON sc.school_id = e.school_id
             LEFT JOIN Authentication_documents d
               ON d.authentication_id = a.authentication_id
-            WHERE a.status = 'pending'
-              AND a.method = 'manual'
+            WHERE a.status = 'pending' AND a.method = 'manual'
               AND u.deleted_timestamp IS NULL
             ORDER BY a.submitted_time
             """

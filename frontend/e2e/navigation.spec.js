@@ -96,12 +96,12 @@ test("browser back button goes to the page before", async ({ page }) => {
   await expect(page).toHaveURL("/dashboard");
 });
 
-// the token is only kept in memory (on purpose, safer), so refresh = logged out
-test("refresh logs you out and sends you to login", async ({ page }) => {
+// the login survives a reload (HttpOnly refresh cookie), so we stay on the same page
+test("refresh keeps you logged in", async ({ page }) => {
   await login(page);
   await openFromMenu(page, "Profile");
   await page.reload();
-  await expect(page).toHaveURL("/login");
+  await expect(page).toHaveURL("/profile");
 });
 
 test("unknown url shows the 404 page", async ({ page }) => {

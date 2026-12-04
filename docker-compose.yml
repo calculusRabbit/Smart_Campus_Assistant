@@ -11,7 +11,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - type: bind
-        source: ./sca_database_v0.4.1.sql
+        source: ./migrations/001_initial_UP.sql
         target: /docker-entrypoint-initdb.d/001-schema.sql
         read_only: true
         bind:
@@ -23,26 +23,38 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: ./migrations/003_verification_UP.sql
-        target: /docker-entrypoint-initdb.d/003-verification.sql
+        source: ./migrations/003_professor_appointments_UP.sql
+        target: /docker-entrypoint-initdb.d/003-professor-appointments.sql
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ./migrations/002_professor_appointments_up.sql
-        target: /docker-entrypoint-initdb.d/004-professor-appointments.sql
+        source: ./migrations/004_verification_UP.sql
+        target: /docker-entrypoint-initdb.d/004-verification.sql
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ./migrations/004_student_profile_UP.sql
+        source: ./migrations/005_student_profile_UP.sql
         target: /docker-entrypoint-initdb.d/005-student-profile.sql
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ./migrations/005_studid_UP.sql
+        source: ./migrations/006_studid_UP.sql
         target: /docker-entrypoint-initdb.d/006-studid.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./migrations/007_verification_binding_UP.sql
+        target: /docker-entrypoint-initdb.d/007-verification-binding.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./migrations/008_verification_flags_UP.sql
+        target: /docker-entrypoint-initdb.d/008-verification-flags.sql
         read_only: true
         bind:
           create_host_path: false
@@ -67,12 +79,14 @@ services:
       JWT_KEY: ${JWT_KEY:?generate and set in .env}
       HF_TOKEN: ${HF_TOKEN:-}
       RAG_ENABLED: ${RAG_ENABLED:-true}
+      STUDID_LOG_RAW: ${STUDID_LOG_RAW:-}
       FRONTEND_ORIGIN: http://localhost:${FRONTEND_HOST_PORT:-5173}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
       SCORECARD_API_KEY: ${SCORECARD_API_KEY:-}
       MAILJET_API_KEY: ${MAILJET_API_KEY:-}
       MAILJET_API_SECRET: ${MAILJET_API_SECRET:-}
       MAILJET_FROM: ${MAILJET_FROM:-}
-      INSTITUTION_EMAIL_DOMAINS: ${INSTITUTION_EMAIL_DOMAINS:-}
+      API_NINJAS_API_KEY: ${API_NINJAS_API_KEY:-}
     ports:
       - "127.0.0.1:${API_HOST_PORT:-8000}:8000"
     volumes:
