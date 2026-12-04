@@ -38,6 +38,9 @@ for (const theme of themes) {
 
     test("axe scan /signup", async ({ page }) => {
       await page.goto("/signup");
+      // a half good password, so the password rules show both the done and missing colors
+      await page.getByPlaceholder("Password", { exact: true }).fill("Ky");
+      await expect(page.getByText("A special character")).toBeVisible();
       await scan(page, theme + " /signup");
     });
 
