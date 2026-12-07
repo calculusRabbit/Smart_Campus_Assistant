@@ -107,7 +107,7 @@ def me(
     return public_user(user)
 
 
-@router.post("/refresh", response_model=None, dependencies=[Depends(limit_login)])
+@router.post("/refresh", response_model=None)
 def refresh(
     response: Response,
     refresh_token: Annotated[str | None, Cookie(alias=REFRESH_COOKIE)] = None,

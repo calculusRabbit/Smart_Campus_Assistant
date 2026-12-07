@@ -568,6 +568,218 @@ give me an overview of the backend files (i don't work on frontend, but will do 
 ---
 
 
+## Entry 14: Prototype 4 - authentication and verification updates, and other various backend changes
+
+* **Date:** November 27
+* **Team Member:** Arpan Dey
+* **Tool Used:** Perplexity
+* **Associated Git Issue:** mainly #95
+* * **Associated Feature Branch:** feat/backend-updates
+
+### Exact Prompt Submitted:
+
+> Initial prompt: "SSO returns no student (empty or member only)Manual verification." I've removed the letters-only rule.
+
+Follow up: ensure that SSO not returning student affiliation only restricts them to manual verification IF the email is flagged, otherwise allow OTP verification as well.
+
+I've attached an updated digest. Suggest any remaining corrections for registration, verification, and sign-in processes.
+
+services\verification_service.py:392: error: Returning Any from function declared to return "int"  [no-any-return]
+
+Also, I'd like to clean up the repository and numbering for migrations/ - can I safely remove 001_initial_*.sql and replace them with the contents of sca_database_v0.4.0_*.sql? And renumber 002_professor_appointments_*.sql to be 003_professor_appointments_*.sql and so on? Would it be suitable to combine some of the auth/verification files as well?
+
+### AI Output Summary & Code Generated:
+
+- Perplexity generated updates to current files and new files for authentication and verification, mainly to the backend and minimal changes to the frontend to support features. I found services I wanted to use and gave them to Perplexity to analyse the suitability for the app.
+
+### Shared conversation:
+
+*[https://www.perplexity.ai/session/5c314421-1c7e-4be2-9aab-35936d59f194](https://www.perplexity.ai/session/5c314421-1c7e-4be2-9aab-35936d59f194)
+
+### Human Review, Refactoring & Modifications Made:
+
+- Reviewed the AI-generated suggestions before implementing changes in the existing application
+- Cross-referenced with documnentation and forum posts I could find online
+- Rejected many design choices and gave it preferred alternatives instead
+
+### Verification & Testing Method:
+
+- Reviewed linting, formatting, and type checking in VSCode to make sure no problems were detected
+- Tested code using local commands synced to CI/CD config (like pyproject.toml)
+- Ran docker build and tested application features manually
+- Tested using CI/CD workflows in GitHub Actions 
+
+
+---
+
+
+## Entry 15: Prototype 4 - authentication and verification bug fixes, finalisation, Cloudflare/Mailjet config, and RMP integration
+
+* **Date:** Dec 1
+* **Team Member:** Arpan Dey
+* **Tool Used:** Perplexity
+* **Associated Git Issue:** 120, 121, 122, 123, 124, 125
+* * **Associated Feature Branch:** feat/backend-updates, feature/RMP-integration
+
+### Exact Prompt Submitted:
+
+> Initial prompt: I've attached a current digest of my repository branch, please suggest any corrections to it for authentication and verification (including fixing below errors). For now, don't focus on cloud deployment.
+
+Also, I'd like you to help me quickly fix/implement:
+- Logins surviving refresh and lasting longer than 15 minutes (say 6 hours): try to do a proper fix for this
+- Add password resets and a password change option in profile settings
+- Remove the use of personal email. It serves no real purpose in the application (CMIIW), so just remove it - you may edit the existing .sql files directly instead of a new migration file. Use username for login, and if we provide a passwordless option using OTP then it'll be using the .edu email
+- login lockout: show captcha after every 3 failures or rate limit failures using email/IP, or both, whichever is easier
+
+For every change, give the file path respective to the repo root and the before/after snippets of the change (for new code or code deletions, just after or before/function name respectively is fine). Explain your changes below every change.
+
+Some background: the Smart Campus Assistant URL is sca-app.me (not deployed to it yet, but email addresses are configured in mailjet and forwarding configured via cloudflare, and they're working). Hosting is planned to be Oracle Cloud free tier
+
+
+$ cat ../test_commands.txt | bash
+All checks passed!
+10 files reformatted, 47 files left unchanged
+scripts\review.py:38: error: Returning Any from function declared to return "bytes"  [no-any-return]
+scripts\review.py:49: error: Returning Any from function declared to return "str"  [no-any-return]
+Found 2 errors in 1 file (checked 22 source files)
+[main]  INFO    profile include tests: None
+[main]  INFO    profile exclude tests: None
+[main]  INFO    cli include tests: None
+[main]  INFO    cli exclude tests: None
+[main]  INFO    running on Python 3.14.0
+Run started:2026-12-03 20:39:34.414486+00:00
+
+...
+
+### AI Output Summary & Code Generated:
+
+- Perplexity generated updates to current files and new files for authentication and verification, mainly to the backend and minimal changes to the frontend to support features. I found services I wanted to use and gave them to Perplexity to analyse the suitability for the app.
+
+### Shared conversation:
+
+*[https://www.perplexity.ai/session/be93e8c6-2974-441f-bc3c-ffd2bf60e0ec](https://www.perplexity.ai/session/be93e8c6-2974-441f-bc3c-ffd2bf60e0ec)
+
+### Human Review, Refactoring & Modifications Made:
+
+- Reviewed the AI-generated suggestions before implementing changes in the existing application
+- Cross-referenced with documnentation and forum posts I could find online
+- Rejected many design choices and gave it preferred alternatives instead
+
+### Verification & Testing Method:
+
+- Reviewed linting, formatting, and type checking in VSCode to make sure no problems were detected
+- Tested code using local commands synced to CI/CD config (like pyproject.toml)
+- Ran docker build and tested application features manually
+- Tested using CI/CD workflows in GitHub Actions 
+
+
+---
+
+
+## Entry 16: Prototype 4 - finalise RNP integration and troubleshoot bugs
+
+* **Date:** Dec 3
+* **Team Member:** Arpan Dey
+* **Tool Used:** Perplexity
+* **Associated Git Issue:** 130
+* * **Associated Feature Branch:** feature/RMP-integration
+
+### Exact Prompt Submitted:
+
+> Initial prompt: This is my current repo branch, I'd like to expand the reviews feature and integrate reviews from RateMyProfessors into the app.
+
+Please scan the digest carefully and give changes with before/after code snippets (with before being exactly the existing code snippet, no changes, not even formatting). Explain the change below the snippets. Give the file path relative to the repo root before the snippets
+
+...
+
+### AI Output Summary & Code Generated:
+
+- Perplexity generated updates to current files and new files for authentication and verification, mainly to the backend and minimal changes to the frontend to support features. I found services I wanted to use and gave them to Perplexity to analyse the suitability for the app.
+
+### Shared conversation:
+
+*[https://www.perplexity.ai/session/e761f9ec-bd58-43c9-bf9e-1b34e3a0a842](https://www.perplexity.ai/session/e761f9ec-bd58-43c9-bf9e-1b34e3a0a842)
+
+### Human Review, Refactoring & Modifications Made:
+
+- Reviewed the AI-generated suggestions before implementing changes in the existing application
+- Cross-referenced with documnentation and forum posts I could find online
+- Rejected many design choices and gave it preferred alternatives instead
+
+### Verification & Testing Method:
+
+- Reviewed linting, formatting, and type checking in VSCode to make sure no problems were detected
+- Tested code using local commands synced to CI/CD config (like pyproject.toml)
+- Ran docker build and tested application features manually
+- Tested using CI/CD workflows in GitHub Actions 
+
+
+---
+
+
+## Entry 17: Prototype 4 - update wiki for database schema and README
+
+* **Date:** Dec 3
+* **Team Member:** Arpan Dey
+* **Tool Used:** Perplexity
+* **Associated Git Issue:** N/A
+* * **Associated Feature Branch:** docs/update-readme
+
+### Exact Prompt Submitted:
+
+> Initial prompt: I've attached the current repo digest and the out-of-date wiki schema. In the same style, conventions, etc as the existing schema wiki page, please update it to include all the current tables and make it reflect any changes to existing tables as well. give me the final markdown code
+
+### AI Output Summary & Code Generated:
+
+- Perplexity generated the final README.md and the Wiki MD file 
+
+### Shared conversation:
+
+*[https://www.perplexity.ai/session/136f24f6-cc95-40ab-bec0-ff7a13456aac](https://www.perplexity.ai/session/136f24f6-cc95-40ab-bec0-ff7a13456aac)
+
+### Human Review, Refactoring & Modifications Made:
+
+- Read through markdown files and made changes where needed, cross-referenced with repo
+
+### Verification & Testing Method:
+
+- Cross-referenced with existing code 
+
+
+---
+
+
+## Entry 18: Prototype 4 - logo generation
+
+* **Date:** Dec 3
+* **Team Member:** Arpan Dey
+* **Tool Used:** Gemini
+* **Associated Git Issue:** N/A
+* * **Associated Feature Branch:** docs/RMP-integration
+
+### Exact Prompt Submitted:
+
+> Initial prompt: generate a logo (modern-style) for this webapp (smart campus assistant, url is sca-app.me), I've attached the repo digest
+> 
+### AI Output Summary & Code Generated:
+
+- Gemini generated several logo files
+
+### Shared conversation:
+
+*[https://share.gemini.google/2xQpjFITbyP8](https://share.gemini.google/2xQpjFITbyP8)
+
+### Human Review, Refactoring & Modifications Made:
+
+- Looked through logos and asked for better ones with adjustments
+
+### Verification & Testing Method:
+
+- None
+
+
+---
+
 ## Entry 14: Prototype 4 - Final validation tests
 
 * **Date:** December 2026
@@ -614,7 +826,321 @@ give me an overview of the backend files (i don't work on frontend, but will do 
 ---
 
 
+## Entry 19: Prototype 4 - Frontend redesign, themes, calendar dashboard and group chat
+
+* **Date:** November - December 2026
+* **Team Member:** Vu Nguyen
+* **Tool Used:** Claude and ChatGPT (free accounts, they run out of tokens fast so I used 3)
+* **Associated Pull Requests:** #116, #118
+* **Associated Feature Branches:** `feature/frontend-redesign`, `feature/group-chat-ui`
+
+### Exact Prompt Submitted:
+
+> “I would like to change our font whole whole weebsite, how can i do it, i coundnt find in config, where i can find that parameter or have to be donwload different library”
+
+> “Theming: it has its own CSS, so I'd have to override it to follow your 3 themes (light, dark, color-blind). Dark mode with a library calendar is where it usually looks off. is it easy to overwrite?”
+
+> “yea try use full calendar to see then and also remove/add dropdown, do we have any built in calendar in CSS or Javascript”
+
+> “hmm how about we make side bar a bit smaller, and make front text of calendar smaller what do you think, i will change my number to see”
+
+> “CSS should i use by text or reference from like famous popular modern color nuymber that i get from website?”
+
+> “do research pls give me all CSS modern color make my website look super modern and nice"
+
+### AI Output Summary & Code Generated:
+
+- The AI wrote the three themes (light, dark, Color-safe) using shared CSS color variables.
+- It restyled the login, sign up, profile, verification, top bar, dashboard, reviews, professor and appointments pages.
+- It added a FullCalendar week view for the class schedule on the dashboard, and moved the nav links into one dropdown.
+- It generated the basic group chat page (list, search, messages).
+- It switched the font to Roboto Mono and renamed the theme to "Color-safe".
+
+### Human Review, Refactoring & Modifications Made:
+
+- Picked the colors from the Radix Colors palette and added a comment in the code saying where they came from.
+- Wanted the new look to stay close to the old layout, so I tried a few sidebar and calendar sizes until it looked right.
+- Decided the calendar only shows weekdays and the menu goes in a dropdown.
+- Read the code again before each commit and asked for simpler parts when I did not understand them.
+- Asked Fai first to make sure nobody was already building group chat.
+- Picked the name "Color-safe" myself.
+- AI generated group chat front end but look not nice in layout, i kinda used facebook messgener idea layout to use on our frontend group chat, check each feat group chat frontend such as seen message, scroll down, etc
+
+### Verification & Testing Method:
+
+- Opened the app in my browser and went through every page in light, dark and Color-safe mode. I clicked all the buttons, the menu, the calendar, the group chat and the forms, and tried to break them.
+- Ran the axe accessibility scan on all pages in all 3 themes.
+- Added an e2e test for the calendar.
+- Prettier, ESLint and `vite build` pass in CI.
+
+
+---
+
+
+## Entry 20: Prototype 4 - Student Messaging and WebSocket Backend Integration
+
+* **Date:** December 2026
+* **Team Member:** Teng Fai Leong
+* **Tool Used:** ChatGPT
+* **Associated Git Issue:** Not specified
+* **Associated Feature Branch:** `feature/student-messaging`
+
+### Prompt Summary:
+
+The development process involved multiple ChatGPT conversations.
+
+The following points summarize the requests rather than reproduce exact prompts:
+
+- Implement secure student-to-student messaging.
+- Support direct conversations and group chats.
+- Integrate real-time messaging with the existing FastAPI backend.
+- Restrict conversations to eligible students within the same university.
+- Implement conversation membership and group management.
+- Test the messaging backend without affecting existing development databases.
+- Resolve linting, formatting, typing and regression test failures.
+
+### AI Output Summary & Code Generated:
+
+ChatGPT assisted with the design and implementation of the student messaging backend.
+
+The AI-assisted work included:
+
+- REST API endpoints for direct conversations and group chats.
+- Message creation and message history retrieval.
+- Conversation membership and group ownership management.
+- WebSocket integration for real-time message delivery.
+- Short-lived WebSocket authentication tickets.
+- Student account and university eligibility checks.
+- Conversation-level authorization.
+- Database migrations for messaging and socket tickets.
+- FastAPI router registration.
+- Automated messaging tests.
+- API documentation for frontend integration.
+
+ChatGPT also provided PowerShell commands, Docker testing scripts, SQL queries and debugging explanations.
+
+### Human Review, Refactoring & Modifications Made:
+
+- Executed implementation and verification commands locally.
+- Used a separate Git worktree to protect unrelated project changes.
+- Adapted messaging functionality to the existing database and authentication architecture.
+- Updated migration numbering to avoid conflicts with other backend migrations.
+- Corrected MyPy errors involving optional database results and return types.
+- Verified that messaging authorization checks remained in place.
+- Reviewed terminal output and Git changes during implementation.
+- Coordinated backend functionality with the existing group chat frontend development.
+
+### Verification & Testing Method:
+
+- Executed messaging tests using pytest.
+- Verified Ruff linting and formatting.
+- Verified MyPy type checking.
+- Tested messaging functionality using isolated PostgreSQL environments.
+- Verified database migration compatibility.
+- Included messaging tests in the final backend regression suite.
+
+The final automatic grouping branch regression included the existing messaging functionality and completed with 551 passed tests and 37 passed subtests.
+
+---
+
+## Entry 21: Prototype 4 - Automatic Course-Based Study Groups
+
+* **Date:** December 2026
+* **Team Member:** Teng Fai Leong
+* **Tool Used:** ChatGPT
+* **Associated Git Issue:** Not specified
+* **Associated Feature Branch:** `feature/automatic-course-grouping`
+* **Associated Commit:** `3812878960dde78b77ff516d4e2244e6e8074c16`
+
+### Prompt Summary:
+
+The following is a summary of requests submitted during development:
+
+- Automatically connect students who share interests in the same course.
+- Integrate automatic study groups with the existing student messaging system.
+- Require explicit student consent before automatic grouping.
+- Prevent duplicate groups and unauthorized cross-university membership.
+- Allow students to leave and explicitly rejoin automatic study groups.
+- Complete the automatic grouping backend before the final presentation.
+- Defer chat notifications until a later development phase.
+
+### AI Output Summary & Code Generated:
+
+ChatGPT assisted with designing and implementing the automatic course-based study group backend.
+
+The implementation included:
+
+- Student grouping preferences.
+- Student course interest management.
+- Exact course ID matching.
+- University-specific eligibility checks.
+- Automatic group creation when at least two eligible students share a course interest.
+- Automatic messaging conversation creation.
+- Group membership synchronization.
+- Persistent course-level leave and rejoin preferences.
+- Protection against duplicate group creation.
+- Restrictions on manual invitations and ownership transfers for system-managed groups.
+- Integration with existing REST and WebSocket messaging authorization.
+
+The AI-assisted implementation introduced the following files:
+
+- `migrations/012_course_study_groups_UP.sql`
+- `migrations/012_course_study_groups_DOWN.sql`
+- `services/course_grouping.py`
+- `services/course_group_membership.py`
+- `routers/course_groups.py`
+- `tests/test_course_grouping.py`
+
+Existing files were also updated:
+
+- `main.py`
+- `routers/chat.py`
+- `services/chat_service.py`
+- `docker-compose.yml`
+- `.github/workflows/ci.yml`
+
+Migration 012 introduced three database tables:
+
+- `student_course_grouping_preferences`
+- `student_course_interests`
+- `course_study_groups`
+
+The backend exposes eight new REST API endpoints for managing grouping preferences, course interests and automatic study group membership.
+
+### Human Review, Refactoring & Modifications Made:
+
+- Selected automatic course grouping as the immediate development priority.
+- Deferred chat notifications to avoid expanding the implementation scope before the presentation.
+- Executed development commands in a dedicated feature worktree.
+- Used isolated PostgreSQL databases and fictional student records for testing.
+- Verified matching rules for eligible and ineligible students.
+- Strengthened database constraints and migration rollback safeguards during development.
+- Preserved existing student messaging authorization requirements.
+- Verified that students who leave automatic groups are not immediately added back by synchronization.
+- Reviewed Git status and test output throughout implementation.
+
+### Verification & Testing Method:
+
+- Verified automatic grouping database constraints.
+- Tested database migration and rollback behavior.
+- Executed 14 functional tests.
+- Executed 8 HTTP API tests.
+- All 22 automatic grouping tests passed.
+- Verified automatic group creation and duplicate prevention.
+- Verified consent requirements and university restrictions.
+- Verified leave, rejoin and membership revocation behavior.
+- Verified that automatic group chats reject unauthorized access.
+- Verified Ruff linting, Ruff formatting, MyPy, Complexipy and Bandit checks.
+
+Dedicated concurrent-request stress testing and frontend integration remain outstanding.
+
+---
+
+## Entry 22: Prototype 4 - Backend Regression Testing, Debugging and Quality Assurance
+
+* **Date:** December 4, 2026
+* **Team Member:** Teng Fai Leong
+* **Tool Used:** ChatGPT
+* **Associated Git Issue:** Not specified
+* **Associated Feature Branch:** `feature/automatic-course-grouping`
+* **Associated Commit:** `3812878`
+
+### Prompt Summary:
+
+ChatGPT was provided with terminal output, failed test reports and relevant source code during regression testing.
+
+The requests focused on:
+
+- Diagnosing failed backend regression tests.
+- Correcting messaging test mocks after automatic grouping integration.
+- Preserving production authorization checks.
+- Resolving a read-only filesystem failure in the RAG scraper test.
+- Repeating the complete backend regression suite.
+- Verifying coverage against the project's minimum requirement.
+
+### AI Output Summary & Code Generated:
+
+ChatGPT assisted with creating isolated Docker-based regression testing scripts.
+
+The testing environment used:
+
+- Python 3.12.
+- PostgreSQL 16 with pgvector.
+- A disposable PostgreSQL container.
+- Temporary test credentials.
+- Existing backend Docker images.
+- An isolated Python test dependency volume.
+- Pytest and pytest-cov.
+- JUnit XML and coverage XML reports.
+
+The first complete automatic grouping regression identified four failures:
+
+1. `test_regular_member_cannot_invite_students`
+2. `test_member_can_leave_group`
+3. `test_socket_ticket_has_correct_claims`
+4. `test_main_saves_and_merges_events`
+
+The three messaging failures were related to outdated mock database responses following the introduction of additional authorization and automatic group lookup queries.
+
+The scraper failure was caused by the test attempting to write to a read-only Docker workspace.
+
+ChatGPT assisted with correcting the messaging mock response sequences and isolating the scraper test using its temporary directory fixture.
+
+The corrected test files were:
+
+- `messaging_tests/test_student_messaging.py`
+- `services/rag/tests/scrapers/test_scraper.py`
+
+### Human Review, Refactoring & Modifications Made:
+
+- Executed the regression scripts locally.
+- Inspected failure messages and provided test output for diagnosis.
+- Created backups before applying test corrections.
+- Preserved the original test assertions.
+- Retained production messaging authorization checks.
+- Verified that the scraper test used a temporary writable directory.
+- Executed targeted tests before repeating the complete regression.
+- Verified that existing Docker containers and Git changes were preserved.
+- Confirmed that the disposable regression database was removed after testing.
+
+### Verification & Testing Method:
+
+All four corrected regression tests passed in 2.54 seconds.
+
+The final complete backend regression produced the following results:
+
+| Verification Item | Result |
+| --- | --- |
+| Database migrations | 12 passed |
+| Database tables | 45 |
+| Automatic grouping tests | 22 passed |
+| Backend regression tests | 551 passed |
+| Subtests | 37 passed |
+| Failures | 0 |
+| Errors | 0 |
+| Skipped | 0 |
+| Total coverage | 67.72% |
+| Line coverage | 70.30% |
+| Branch coverage | 58.66% |
+| Required total coverage | 60% |
+| Regression execution time | 95.64 seconds |
+
+Automatic grouping component coverage:
+
+| Component | Coverage |
+| --- | --- |
+| Course grouping API router | 95% |
+| Course grouping service | 94% |
+| Group membership service | 86% |
+| Chat authorization service | 94% |
+
+The final regression completed successfully with exit code 0.
+
+These results represent local backend testing and do not independently establish production deployment readiness.
+
+---
+
 ## Audit Certification
 I certify as Team Lead that all entries above accurately represent AI usage within this project phase, all prompts have been recorded, and all code has been validated by human review and automated testing.
 
-**Team Lead Signature:** *Arpan Dey* — **Date:** November 5, 2026
+**Team Lead Signature:** *Arpan Dey* — **Date:** December 3, 2026
