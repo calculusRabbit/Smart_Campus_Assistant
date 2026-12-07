@@ -1,4 +1,4 @@
-﻿"""Preview synchronization of WSU School of Computing faculty with PostgreSQL."""
+"""Preview synchronization of WSU School of Computing faculty with PostgreSQL."""
 
 from database import get_connection
 from services.rag.scrapers.scrape_wsu_faculty import fetch_faculty
@@ -52,7 +52,7 @@ def normalize_faculty_name(full_name: str) -> tuple[str, str]:
     return parts[0], parts[1]
 
 
-def preview_sync():
+def preview_sync() -> None:
     faculty = fetch_faculty()
 
     if not faculty:
@@ -127,7 +127,7 @@ def preview_sync():
     print("\nNo database changes were made.")
 
 
-def validate_faculty(faculty):
+def validate_faculty(faculty: list[dict[str, str]]) -> None:
     """Validate faculty records before database operations."""
     if not faculty:
         raise ValueError("Cannot synchronize an empty faculty list.")
@@ -149,7 +149,10 @@ def validate_faculty(faculty):
             raise ValueError(f"Invalid WSU faculty email: {email}")
 
 
-def apply_sync(faculty, commit=False):
+def apply_sync(
+    faculty: list[dict[str, str]],
+    commit: bool = False,
+) -> dict[str, int | bool]:
     """Synchronize verified faculty using a single database transaction."""
     validate_faculty(faculty)
 
@@ -174,7 +177,10 @@ def apply_sync(faculty, commit=False):
                 """,
                 (SCHOOL_NAME,),
             )
-            school_id = cursor.fetchone()["school_id"]
+            school = cursor.fetchone()
+            if school is None:
+                raise RuntimeError("School synchronization returned no record")
+            school_id = school["school_id"]
 
             department_ids = {}
 
@@ -194,7 +200,10 @@ def apply_sync(faculty, commit=False):
                     (school_id, department_name, department_code),
                 )
 
-                department_ids[department_name] = cursor.fetchone()["department_id"]
+                department = cursor.fetchone()
+                if department is None:
+                    raise RuntimeError("Department synchronization returned no record")
+                department_ids[department_name] = department["department_id"]
 
             inserted = 0
             existing = 0
