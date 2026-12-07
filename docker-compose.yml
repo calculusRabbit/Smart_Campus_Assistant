@@ -11,8 +11,68 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - type: bind
-        source: ./sca_database_v0.4.0.sql
+        source: ./migrations/001_initial_UP.sql
         target: /docker-entrypoint-initdb.d/001-schema.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./migrations/002_auth_sessions_UP.sql
+        target: /docker-entrypoint-initdb.d/002-auth-sessions.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./migrations/003_professor_appointments_UP.sql
+        target: /docker-entrypoint-initdb.d/003-professor-appointments.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./migrations/004_verification_UP.sql
+        target: /docker-entrypoint-initdb.d/004-verification.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./migrations/005_student_profile_UP.sql
+        target: /docker-entrypoint-initdb.d/005-student-profile.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./migrations/006_studid_UP.sql
+        target: /docker-entrypoint-initdb.d/006-studid.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./migrations/007_verification_binding_UP.sql
+        target: /docker-entrypoint-initdb.d/007-verification-binding.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./migrations/008_verification_flags_UP.sql
+        target: /docker-entrypoint-initdb.d/008-verification-flags.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind  
+        source: ./migrations/009_review_cleanup_UP.sql
+        target: /docker-entrypoint-initdb.d/009-review-cleanup.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./migrations/010_student_messaging_UP.sql
+        target: /docker-entrypoint-initdb.d/010-student-messaging.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./migrations/011_chat_socket_tickets_UP.sql
+        target: /docker-entrypoint-initdb.d/011-chat-socket-tickets.sql
         read_only: true
         bind:
           create_host_path: false
@@ -34,9 +94,20 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in root .env}
       POSTGRES_HOST: db
       POSTGRES_PORT: "5432"
+      JWT_KEY: ${JWT_KEY:?generate and set in .env}
       HF_TOKEN: ${HF_TOKEN:-}
       RAG_ENABLED: ${RAG_ENABLED:-true}
+      STUDID_LOG_RAW: ${STUDID_LOG_RAW:-}
       FRONTEND_ORIGIN: http://localhost:${FRONTEND_HOST_PORT:-5173}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      SCORECARD_API_KEY: ${SCORECARD_API_KEY:-}
+      MAILJET_API_KEY: ${MAILJET_API_KEY:-}
+      MAILJET_API_SECRET: ${MAILJET_API_SECRET:-}
+      MAILJET_FROM: ${MAILJET_FROM:-}
+      API_NINJAS_API_KEY: ${API_NINJAS_API_KEY:-}
+      RMP_CACHE_SECONDS: ${RMP_CACHE_SECONDS:-600}
+      RMP_TIMEOUT_SECONDS: ${RMP_TIMEOUT_SECONDS:-20}
+      RMP_MAX_FANOUT: ${RMP_MAX_FANOUT:-25}
     ports:
       - "127.0.0.1:${API_HOST_PORT:-8000}:8000"
     volumes:
@@ -89,8 +160,8 @@ services:
             user=os.environ["POSTGRES_USER"],
             password=os.environ["POSTGRES_PASSWORD"],
         )
-        sys.argv = ["dummy_data_populator_v0.5.0.py", "--dsn", dsn, "--reset"]
-        runpy.run_path("/app/dummy_data_populator_v0.5.0.py", run_name="__main__")
+        sys.argv = ["dummy_data_populator_v0.6.0.py", "--dsn", dsn, "--reset"]
+        runpy.run_path("/app/dummy_data_populator_v0.6.0.py", run_name="__main__")
     depends_on:
       db:
         condition: service_healthy

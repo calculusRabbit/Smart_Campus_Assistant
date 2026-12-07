@@ -1,12 +1,16 @@
+import logging
 import re
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from auth import get_current_user, require_student_owner
 from database import (
+    get_connection,
     get_course_details,
     get_courses_by_professor,
     get_courses_from_database,
@@ -18,8 +22,16 @@ from database import (
     save_student_interests,
 )
 from models import ChatRequest, RecommendationRequest, StudentInterestsRequest
+from routers.auth import router as auth_router
+from routers.chat import router as chat_router
+from routers.chat_ws import router as chat_ws_router
+from routers.reviews import router as reviews_router
+from routers.verification import router as verification_router
+from services.appointments import router as appointments_router
 from services.event_recommender import get_recommender, profile_to_text
 from services.interest_expansion import extract_event_interests
+from services.ml.router import router as ml_router
+from services.origin_config import ALLOWED_ORIGINS
 from services.rag.config import RAG_ENABLED
 from services.recommendation_service import RecommendationService
 
@@ -31,21 +43,73 @@ INTEREST_GROUPS = {
 }
 
 app = FastAPI()
+app.include_router(ml_router)
+app.include_router(appointments_router)
+
+app.include_router(auth_router)
+app.include_router(verification_router)
+app.include_router(chat_router)
+app.include_router(chat_ws_router)
+app.include_router(reviews_router)
 
 # let the react app (vite runs on 5173) call this backend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=list(ALLOWED_ORIGINS),
+    allow_credentials=True,  # needed for HttpOnly refresh cookie
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Retry-After"],
 )
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
+logging.basicConfig(level=logging.INFO, format="%(levelname)s:  %(name)s: %(message)s")
+
+
+# handling all RequestValidationError's
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        # input not included in response for potential PII data protection
+        # if segmented into different validation errors, input can be returned for certain ones
+        content={
+            "detail": [
+                {
+                    "loc": list(error["loc"]),
+                    "msg": error["msg"].removeprefix("Value error, "),
+                    "type": error["type"],
+                }
+                for error in exc.errors()
+            ]
+        },
+    )
+
+
 @app.get("/")
 def home() -> FileResponse:
     return FileResponse("static/index.html")
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready() -> dict[str, str]:
+    try:
+        with get_connection() as connection:
+            connection.execute("SELECT 1").fetchone()
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="database unreachable",
+        ) from exc
+
+    return {"status": "ready"}
 
 
 @app.get("/events")
@@ -66,10 +130,18 @@ def get_courses(
     courses = get_courses_from_database()
 
     if code:
+        search_code = " ".join(code.upper().split())
         courses = [
             course
             for course in courses
-            if code.lower() in str(course.get("course_code") or course.get("code") or "").lower()
+            if (
+                str(course.get("course_code") or course.get("code") or "").upper().split()[0:1]
+                == [search_code]
+                if search_code.isalpha()
+                else " ".join(
+                    str(course.get("course_code") or course.get("code") or "").upper().split()
+                ).startswith(search_code)
+            )
         ]
 
     if professor:
@@ -85,8 +157,10 @@ def get_professors() -> dict[str, Any]:
 
 
 @app.get("/deadlines")
-def get_deadlines() -> dict[str, Any]:
-    return {"deadlines": get_deadlines_from_database()}
+def get_deadlines(
+    user: Annotated[dict, Depends(get_current_user)],
+) -> dict[str, Any]:
+    return {"deadlines": get_deadlines_from_database(user["student_id"])}
 
 
 def find_course_by_message(message: str) -> dict[str, Any] | None:
@@ -101,7 +175,7 @@ def find_course_by_message(message: str) -> dict[str, Any] | None:
         full_code = f"{course_code} {course_number}".strip()
 
         if (full_code and full_code.lower() in message) or (
-            course_name and course_name.lower() in message
+            course_name and contains_keyword(message, course_name.lower())
         ):
             return course
 
@@ -196,8 +270,14 @@ def recommend_events(request: RecommendationRequest) -> dict[str, Any]:
     return {"interests": request.interests, "recommended_events": recommended_events}
 
 
-@app.post("/students/{student_id}/interests")
-def set_student_interests(student_id: int, request: StudentInterestsRequest) -> dict[str, Any]:
+@app.post(
+    "/students/{student_id}/interests",
+    dependencies=[Depends(require_student_owner)],
+)
+def set_student_interests(
+    student_id: int,
+    request: StudentInterestsRequest,
+) -> dict[str, Any]:
     if not request.interests:
         raise HTTPException(status_code=400, detail="At least one student interest is required.")
 
@@ -207,19 +287,25 @@ def set_student_interests(student_id: int, request: StudentInterestsRequest) -> 
 
     return {
         "student_id": student_id,
-        "interests": request.interests,
+        "interests": get_student_interests(student_id),
         "message": "Student interests saved successfully.",
     }
 
 
-@app.get("/students/{student_id}/interests")
+@app.get(
+    "/students/{student_id}/interests",
+    dependencies=[Depends(require_student_owner)],
+)
 def get_saved_student_interests(student_id: int) -> dict[str, Any]:
     interests = get_student_interests(student_id)
 
     return {"student_id": student_id, "interests": interests}
 
 
-@app.get("/students/{student_id}/recommendations/events")
+@app.get(
+    "/students/{student_id}/recommendations/events",
+    dependencies=[Depends(require_student_owner)],
+)
 def get_student_event_recommendations(student_id: int) -> dict[str, Any]:
     student_interests = get_student_interests(student_id)
 
@@ -293,7 +379,10 @@ def get_live_event_chat_response(message: str) -> dict[str, Any] | None:
         "internship",
         "python",
         "programming",
+        "engineering",
         "soccer",
+        "cultural",
+        "culture",
     )
 
     has_event_request = any(contains_keyword(message, term) for term in event_request_terms)
@@ -398,15 +487,90 @@ def get_missing_course_reply(message: str) -> dict[str, Any] | None:
     }
 
 
-def get_general_chat_response(message: str) -> dict[str, Any] | None:
+def get_general_professor_response(message: str) -> dict[str, Any]:
+    """Return WSU faculty information for general chat requests."""
+    departments = (
+        "Electrical and Computer Engineering",
+        "Mechanical Engineering",
+        "Aerospace Engineering",
+        "Biomedical Engineering",
+        "School of Computing",
+    )
+
+    professors = [
+        professor
+        for professor in get_professors_from_database()
+        if professor.get("professor_department") in departments
+        and str(professor.get("professor_email") or "").lower().endswith("@wichita.edu")
+    ]
+
+    matched_departments = [
+        department for department in departments if contains_keyword(message, department.lower())
+    ]
+
+    if matched_departments:
+        professors = [
+            professor
+            for professor in professors
+            if professor["professor_department"] in matched_departments
+        ]
+
+    return {
+        "intent": "professors",
+        "reply": (
+            f"Here are the professors in {matched_departments[0]}."
+            if len(matched_departments) == 1
+            else "Here are some WSU professor details."
+        ),
+        "data": professors,
+    }
+
+
+def get_general_event_response() -> dict[str, Any]:
+    """Return upcoming ShockerSync events for general chat requests."""
+    from services import event_recommender
+
+    try:
+        upcoming_events = event_recommender.list_upcoming_events(
+            get_recommender().events,
+            today=event_recommender.today_in_wichita(),
+            limit=10,
+        )
+    except Exception as error:
+        print("ShockerSync event listing unavailable:", error)
+        return {
+            "intent": "events",
+            "reply": "Upcoming ShockerSync events are temporarily unavailable.",
+            "data": [],
+        }
+
+    return {
+        "intent": "events",
+        "reply": (
+            "Here are upcoming ShockerSync campus events."
+            if upcoming_events
+            else "I couldn't find upcoming ShockerSync campus events."
+        ),
+        "data": upcoming_events,
+    }
+
+
+def get_general_chat_response(
+    message: str,
+    user: dict,
+) -> dict[str, Any] | None:
     """Handle general campus information and interest recommendations."""
     event_keywords = ["event", "events", "activity", "activities", "career fair", "competition"]
     dining_keywords = ["dining", "food", "eat", "cafeteria", "restaurant", "hungry"]
     course_keywords = ["course", "courses", "class", "classes", "cs 560", "cs 598"]
     professor_keywords = [
         "professor",
+        "professors",
+        "faculty",
         "instructor",
+        "instructors",
         "teacher",
+        "teachers",
         "who teaches",
         "dr.",
         "yang",
@@ -440,11 +604,7 @@ def get_general_chat_response(message: str) -> dict[str, Any] | None:
     if any(
         contains_keyword(message, keyword) for keyword in event_keywords
     ) and is_event_listing_request(message):
-        return {
-            "intent": "events",
-            "reply": "Here are some upcoming campus events.",
-            "data": get_events_from_database(),
-        }
+        return get_general_event_response()
 
     if any(contains_keyword(message, keyword) for keyword in dining_keywords):
         return {
@@ -461,24 +621,23 @@ def get_general_chat_response(message: str) -> dict[str, Any] | None:
         }
 
     if any(contains_keyword(message, keyword) for keyword in professor_keywords):
-        return {
-            "intent": "professors",
-            "reply": "Here are some professor details.",
-            "data": get_professors_from_database(),
-        }
+        return get_general_professor_response(message)
 
     if any(contains_keyword(message, keyword) for keyword in deadline_keywords):
         return {
             "intent": "deadlines",
             "reply": "Here are some important academic deadlines.",
-            "data": get_deadlines_from_database(),
+            "data": get_deadlines_from_database(user["student_id"]),
         }
 
     return None
 
 
 @app.post("/chat")
-def chat(request: ChatRequest) -> dict[str, Any]:
+def chat(
+    request: ChatRequest,
+    user: Annotated[dict, Depends(get_current_user)],
+) -> dict[str, Any]:
     message = request.message.lower().strip()
 
     if not message:
@@ -500,7 +659,7 @@ def chat(request: ChatRequest) -> dict[str, Any]:
     if live_event_response is not None:
         return live_event_response
 
-    general_response = get_general_chat_response(message)
+    general_response = get_general_chat_response(message, user)
     if general_response is not None:
         return general_response
 

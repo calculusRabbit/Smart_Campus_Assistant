@@ -25,9 +25,9 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -53,6 +53,8 @@ jobs:
           complexipy main.py --max-complexity-allowed 15
           complexipy models.py --max-complexity-allowed 15
           complexipy services --max-complexity-allowed 15
+          complexipy routers --max-complexity-allowed 15
+          complexipy auth.py data.py auth_models.py models.py seed.py --max-complexity-allowed 15
 
   frontend:
     name: Frontend quality
@@ -64,7 +66,7 @@ jobs:
         working-directory: frontend
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
@@ -84,9 +86,9 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -115,7 +117,7 @@ jobs:
           bandit_status=0
           bandit -r main.py models.py database.py seed.py \
           services \
-            -x services/rag/tests,services/rag/data \
+            -x services/rag/tests,services/rag/data,services/ml/test_*.py \
             -f json \
             -o reports/bandit.json || bandit_status=$?
 
@@ -151,7 +153,7 @@ jobs:
 
       - name: Upload security reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: security-reports
           path: reports/

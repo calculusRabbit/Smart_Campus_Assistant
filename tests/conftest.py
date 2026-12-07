@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from auth import get_current_user
 from database import fetch_all, get_connection
 from main import app
 
@@ -12,17 +13,35 @@ def client():
 
 @pytest.fixture
 def keep_interests():
-    # the tests save interests for student 1, so put the old value back after
-    rows = fetch_all("SELECT interests FROM students WHERE student_id = 1")
-    old_interests = rows[0]["interests"]
+    # Preserve the seeded student's original state.
+    rows = fetch_all(
+        "SELECT interests, account_status, deleted_timestamp FROM students WHERE student_id = 1"
+    )
+    assert rows, "The test database must contain student ID 1"
+    original = rows[0]
 
-    yield 1
+    # Ensure the student is eligible for interests operations.
+    with get_connection() as connection:
+        connection.execute(
+            "UPDATE students SET account_status = 'open', "
+            "deleted_timestamp = NULL WHERE student_id = 1"
+        )
 
-    connection = get_connection()
-    cursor = connection.cursor()
-    cursor.execute("UPDATE students SET interests = %s WHERE student_id = 1", (old_interests,))
-    connection.commit()
-    connection.close()
+    try:
+        yield 1
+    finally:
+        # Restore the original state even if the test fails.
+        with get_connection() as connection:
+            connection.execute(
+                "UPDATE students SET interests = %s, "
+                "account_status = %s, deleted_timestamp = %s "
+                "WHERE student_id = 1",
+                (
+                    original["interests"],
+                    original["account_status"],
+                    original["deleted_timestamp"],
+                ),
+            )
 
 
 @pytest.fixture
@@ -61,3 +80,35 @@ def fake_events():
             "event_tags": ["music"],
         },
     ]
+
+
+@pytest.fixture
+def student_user():
+    return {
+        "student_id": 1,
+        "username": "teststudent0",
+        "account_status": "open",
+        "first_name": "Test",
+        "last_names": "Student",
+    }
+
+
+@pytest.fixture
+def authenticated_student(student_user):
+    previous = app.dependency_overrides.copy()
+    app.dependency_overrides[get_current_user] = lambda: student_user
+    try:
+        yield student_user
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous)
+
+
+@pytest.fixture(autouse=True)
+def reset_verification_limits():
+    from services import rate_limit
+
+    for limiter in (rate_limit.OTP_STUDENT_LIMIT, rate_limit.OTP_RECIPIENT_LIMIT):
+        limiter._hits.clear()
+
+    yield

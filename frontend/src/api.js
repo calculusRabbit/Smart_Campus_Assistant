@@ -1,58 +1,190 @@
 // all the backend calls are in this file
-const BASE_URL = "http://localhost:8000";
+const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
-// TODO: set this to false when the real /login and /signup endpoints are done
-const FAKE_AUTH = true;
+let accessToken = null;
+let currentUser = null;
+
+// remove stale credentials from fake auth placeholder
+localStorage.removeItem("token");
+localStorage.removeItem("user");
 
 export function getUser() {
-  const saved = localStorage.getItem("user");
-  if (saved === null) {
-    return null;
-  }
-  return JSON.parse(saved);
+  return currentUser;
 }
 
-export function logout() {
-  localStorage.removeItem("user");
-  localStorage.removeItem("token");
-}
+export async function refreshUser() {
+  const requestToken = accessToken;
+  const data = await (await apiFetch("/me")).json();
 
-export async function login(email, password) {
-  if (FAKE_AUTH) {
-    const user = { id: 1, name: email.split("@")[0], email: email };
-    localStorage.setItem("user", JSON.stringify(user));
-    localStorage.setItem("token", "fake-token");
-    return user;
+  if (requestToken !== null && accessToken === requestToken) {
+    currentUser = data;
   }
 
-  const res = await fetch(BASE_URL + "/login", {
+  return currentUser;
+}
+
+let refreshing = null;
+
+// trade HttpOnly refresh cookie for a new access token
+// also used on page load, so a refresh keeps you logged in (concurrent callers share one request)
+export function restoreSession() {
+  if (refreshing === null) {
+    refreshing = fetch(BASE_URL + "/refresh", {
+      method: "POST",
+      credentials: "include",
+    })
+      .then(async (response) => {
+        if (!response.ok) return null;
+
+        const data = await response.json();
+        accessToken = data.access_token;
+        currentUser = data.user;
+        return currentUser;
+      })
+      .catch(() => null)
+      .finally(() => {
+        refreshing = null;
+      });
+  }
+
+  return refreshing;
+}
+
+export async function apiFetch(path, options = {}, retried = false) {
+  const headers = new Headers(options.headers);
+  const requestToken = accessToken;
+
+  if (requestToken !== null) {
+    headers.set("Authorization", `Bearer ${requestToken}`);
+  }
+
+  const response = await fetch(BASE_URL + path, {
+    credentials: "include",
+    ...options,
+    headers,
+  });
+
+  if (!response.ok) {
+    if (response.status === 401 && requestToken !== null) {
+      // 15 minute access token expired: renew it once, then retry the request
+      if (!retried && (await restoreSession()) !== null) {
+        return apiFetch(path, options, true);
+      }
+
+      if (accessToken === requestToken) {
+        accessToken = null;
+        currentUser = null;
+        window.dispatchEvent(new Event("auth-expired"));
+      }
+    }
+
+    const body = await response.json().catch(() => null);
+    let message = `Request failed (${response.status})`;
+
+    if (typeof body?.detail === "string") {
+      message = body.detail;
+    } else if (Array.isArray(body?.detail)) {
+      message = body.detail
+        .map((error) => {
+          const field = error.loc.slice(1).join(".");
+          return field ? `${field}: ${error.msg}` : error.msg;
+        })
+        .join("; ");
+    }
+
+    const error = new Error(message);
+    error.status = response.status;
+
+    const retryAfter = Number(response.headers.get("Retry-After"));
+
+    error.retryAfter = Number.isFinite(retryAfter) ? retryAfter : 0;
+
+    throw error;
+  }
+
+  return response;
+}
+
+export async function login(username, password, captcha) {
+  const response = await apiFetch("/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({
+      username,
+      password,
+      ...(captcha ? { captcha } : {}),
+    }),
   });
-  if (!res.ok) {
-    throw new Error("Wrong email or password.");
-  }
-  const data = await res.json();
-  localStorage.setItem("token", data.access_token);
-  localStorage.setItem("user", JSON.stringify(data.user));
-  return data.user;
+
+  const data = await response.json();
+  accessToken = data.access_token;
+  currentUser = data.user;
+  return currentUser;
 }
 
 export async function signup(form) {
-  if (FAKE_AUTH) {
-    return { message: "fake signup ok" };
-  }
-
-  const res = await fetch(BASE_URL + "/signup", {
+  const response = await apiFetch("/signup", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(form),
   });
-  if (!res.ok) {
-    throw new Error("Could not create account.");
+
+  return response.json();
+}
+
+export async function logout() {
+  try {
+    if (accessToken !== null) {
+      await apiFetch("/logout", { method: "POST" });
+    }
+  } finally {
+    accessToken = null;
+    currentUser = null;
   }
-  return res.json();
+}
+
+export async function deleteAccount(password, captcha) {
+  await apiFetch("/me", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password, captcha }),
+  });
+
+  accessToken = null;
+  currentUser = null;
+  window.dispatchEvent(new Event("auth-expired"));
+
+  return { message: "Account deactivated successfully." };
+}
+
+export async function requestPasswordReset(username, captcha) {
+  const response = await apiFetch("/password-reset/request", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, captcha }),
+  });
+  const data = await response.json();
+
+  return data.message;
+}
+
+export async function resetPassword(token, newPassword) {
+  await apiFetch("/password-reset/confirm", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, new_password: newPassword }),
+  });
+}
+
+export async function changePassword(currentPassword, newPassword) {
+  await apiFetch("/me/password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+    }),
+  });
 }
 
 export async function getEvents() {
@@ -108,41 +240,45 @@ export async function getCourses() {
 
 // recommended events for a student, empty if no interests
 export async function getRecommendedEvents(studentId) {
-  const res = await fetch(
-    BASE_URL + "/students/" + studentId + "/recommendations/events",
+  const response = await apiFetch(
+    `/students/${studentId}/recommendations/events`,
   );
-  if (!res.ok) {
-    return [];
-  }
-  const data = await res.json();
+  const data = await response.json();
   return data.recommended_events;
 }
 
 export async function getInterests(studentId) {
-  const res = await fetch(BASE_URL + "/students/" + studentId + "/interests");
-  const data = await res.json();
+  const response = await apiFetch(`/students/${studentId}/interests`);
+  const data = await response.json();
   return data.interests;
 }
 
 export async function saveInterests(studentId, interests) {
-  const res = await fetch(BASE_URL + "/students/" + studentId + "/interests", {
+  const response = await apiFetch(`/students/${studentId}/interests`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ interests }),
   });
-  if (!res.ok) {
-    throw new Error("Could not save interests.");
-  }
-  return res.json();
+  return response.json();
 }
 
 export async function sendChat(message) {
-  const res = await fetch(BASE_URL + "/chat", {
+  const response = await apiFetch("/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ message }),
   });
-  return res.json();
+  return response.json();
+}
+
+export async function predictEvent(title, description) {
+  const response = await apiFetch("/ml/predict-event", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title, description }),
+  });
+
+  return response.json();
 }
 
 export async function getProfessors() {
@@ -298,4 +434,169 @@ export async function voteReview(reviewId, username, value) {
 
   saveReviews(reviews);
   return reviews;
+}
+
+// submit a professor appointment request
+// the professor must approve the request separately
+export async function createAppointment(appointment) {
+  const response = await apiFetch("/appointments", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(appointment),
+  });
+
+  return response.json();
+}
+
+// retrieve the student's appointment requests
+export async function getStudentAppointments(studentId) {
+  const response = await apiFetch(
+    "/students/" + encodeURIComponent(studentId) + "/appointments",
+  );
+
+  const data = await response.json();
+  return data.appointments;
+}
+
+// TODO: no group chat backend yet, so this is placeholder data
+// change these 3 functions to apiFetch() when the backend has it
+// group fields are the same names as the Groups table in the database
+const sampleGroups = [
+  {
+    group_id: 1,
+    group_name: "CS 598 Senior Design",
+    group_description: "Questions and updates for the class",
+    group_type: "class",
+  },
+  {
+    group_id: 2,
+    group_name: "Coding Club",
+    group_description: "Hackathons, projects and study nights",
+    group_type: "club",
+  },
+  {
+    group_id: 3,
+    group_name: "Computer Science Majors",
+    group_description: "Anything about the CS program",
+    group_type: "major",
+  },
+];
+
+// there is no messages table yet, these field names are our idea for it
+const sampleMessages = [
+  {
+    message_id: 1,
+    group_id: 1,
+    username: "student_a",
+    text: "Does anyone know when the poster is due?",
+    sent_at: "2026-11-30T10:15:00",
+  },
+  {
+    message_id: 2,
+    group_id: 1,
+    username: "student_b",
+    text: "I think it was already due, open house is next.",
+    sent_at: "2026-11-30T10:18:00",
+  },
+  {
+    message_id: 3,
+    group_id: 2,
+    username: "student_c",
+    text: "Study night this week, who is coming?",
+    sent_at: "2026-11-29T18:30:00",
+  },
+];
+
+// each group also gets its newest message, for the preview in the chat list
+export async function getGroups() {
+  const groups = [];
+  for (let i = 0; i < sampleGroups.length; i++) {
+    const messages = await getGroupMessages(sampleGroups[i].group_id);
+    const lastMessage = messages[messages.length - 1];
+    groups.push({ ...sampleGroups[i], last_message: lastMessage });
+  }
+  return groups;
+}
+
+export async function getGroupMessages(groupId) {
+  return sampleMessages.filter((message) => message.group_id === groupId);
+}
+
+// new messages are only kept in memory, they are gone after a refresh
+export async function sendGroupMessage(groupId, text) {
+  const message = {
+    message_id: sampleMessages.length + 1,
+    group_id: groupId,
+    username: currentUser.username,
+    text: text,
+    sent_at: new Date().toISOString(),
+  };
+  sampleMessages.push(message);
+  return message;
+}
+
+function toQuery(params) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === "" || value === null || value === undefined) continue;
+    if (Array.isArray(value)) value.forEach((item) => query.append(key, item));
+    else query.set(key, String(value));
+  }
+  return query.toString();
+}
+
+// reviews from the backend: app reviews plus live RateMyProfessors reviews
+export async function fetchReviews(params) {
+  const response = await apiFetch(`/reviews?${toQuery(params)}`);
+  return response.json();
+}
+
+export async function fetchReviewOptions() {
+  const response = await apiFetch("/reviews/options");
+  return response.json();
+}
+
+export async function searchReviewTargets(q) {
+  const response = await apiFetch(`/reviews/search?${toQuery({ q })}`);
+  return response.json();
+}
+
+export async function fetchCourseInstructors(courseId) {
+  const response = await apiFetch(`/reviews/courses/${courseId}/instructors`);
+  const data = await response.json();
+  return data.instructors;
+}
+
+// { instructorId: { instructor_id, average, count } } from app reviews only
+export async function fetchInstructorAverages() {
+  const response = await apiFetch("/reviews/averages");
+  const data = await response.json();
+  return Object.fromEntries(
+    data.averages.map((row) => [row.instructor_id, row]),
+  );
+}
+
+export async function compareProfessors(instructorIds, courseId) {
+  const query = toQuery({ instructor_ids: instructorIds, course_id: courseId });
+  const response = await apiFetch(`/reviews/compare?${query}`);
+  return response.json();
+}
+
+export async function postReview(review) {
+  const response = await apiFetch("/reviews", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(review),
+  });
+  return response.json();
+}
+
+// value is 1 for upvote, -1 for downvote and 0 to remove your vote
+export async function castVote(reviewId, value) {
+  const response = await apiFetch(`/reviews/${reviewId}/vote`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ value }),
+  });
+  return response.json();
 }

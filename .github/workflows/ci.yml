@@ -14,17 +14,17 @@ jobs:
     name: Secret scan
     runs-on: ubuntu-latest
     timeout-minutes: 10
-  
+
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-  
+
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-          
+
   lint-and-test:
     runs-on: ubuntu-latest
 
@@ -50,15 +50,16 @@ jobs:
       POSTGRES_HOST: localhost
       POSTGRES_PORT: 5432
       APP_ENV: test
+      JWT_KEY: ci-test-environment-only-key-0123456789abcdef
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -70,16 +71,16 @@ jobs:
 
       - name: Check Ruff formatting
         run: ruff format --check .
-      
+
       - name: Type check
         run: mypy
-      
+
       - name: Check cognitive complexity
-        run: complexipy main.py models.py services --max-complexity-allowed 15
-      
+        run: complexipy main.py models.py services routers --max-complexity-allowed 15
+
       - name: Static security analysis
-        run: bandit -r main.py models.py services -x services/rag/tests,services/rag/data
-      
+        run: bandit -r main.py models.py services routers auth.py auth_models.py -x services/rag/tests,services/rag/data,services/ml/test_*.py
+
       - name: Audit Python dependencies
         run: |
           mkdir -p reports
@@ -91,11 +92,74 @@ jobs:
 
       - name: Create the tables
         run: |
-          PGPASSWORD=smartcampus_dev psql \
-            -h localhost \
-            -U smartcampus \
-            -d smart_campus \
-            -f sca_database_v0.4.0.sql
+          psql -v ON_ERROR_STOP=1 \
+            -h "$POSTGRES_HOST" \
+            -U "$POSTGRES_USER" \
+            -d "$POSTGRES_DB" \
+            -f migrations/001_initial_UP.sql
+
+          psql -v ON_ERROR_STOP=1 \
+            -h "$POSTGRES_HOST" \
+            -U "$POSTGRES_USER" \
+            -d "$POSTGRES_DB" \
+            -f migrations/002_auth_sessions_UP.sql
+            
+          psql -v ON_ERROR_STOP=1 \
+            -h "$POSTGRES_HOST" \
+            -U "$POSTGRES_USER" \
+            -d "$POSTGRES_DB" \
+            -f migrations/003_professor_appointments_UP.sql
+
+          psql -v ON_ERROR_STOP=1 \
+            -h "$POSTGRES_HOST" \
+            -U "$POSTGRES_USER" \
+            -d "$POSTGRES_DB" \
+            -f migrations/004_verification_UP.sql
+
+          psql -v ON_ERROR_STOP=1 \
+            -h "$POSTGRES_HOST" \
+            -U "$POSTGRES_USER" \
+            -d "$POSTGRES_DB" \
+            -f migrations/005_student_profile_UP.sql
+          
+          psql -v ON_ERROR_STOP=1 \
+            -h "$POSTGRES_HOST" \
+            -U "$POSTGRES_USER" \
+            -d "$POSTGRES_DB" \
+            -f migrations/006_studid_UP.sql
+          
+          psql -v ON_ERROR_STOP=1 \
+            -h "$POSTGRES_HOST" \
+            -U "$POSTGRES_USER" \
+            -d "$POSTGRES_DB" \
+            -f migrations/007_verification_binding_UP.sql  
+          
+          psql -v ON_ERROR_STOP=1 \
+            -h "$POSTGRES_HOST" \
+            -U "$POSTGRES_USER" \
+            -d "$POSTGRES_DB" \
+            -f migrations/008_verification_flags_UP.sql
+          
+          psql -v ON_ERROR_STOP=1 \
+            -h "$POSTGRES_HOST" \
+            -U "$POSTGRES_USER" \
+            -d "$POSTGRES_DB" \
+            -f migrations/009_review_cleanup_UP.sql
+          
+          psql -v ON_ERROR_STOP=1 \
+            -h "$POSTGRES_HOST" \
+            -U "$POSTGRES_USER" \
+            -d "$POSTGRES_DB" \
+            -f migrations/010_student_messaging_UP.sql
+
+          psql -v ON_ERROR_STOP=1 \
+            -h "$POSTGRES_HOST" \
+            -U "$POSTGRES_USER" \
+            -d "$POSTGRES_DB" \
+            -f migrations/011_chat_socket_tickets_UP.sql
+          
+        env:
+          PGPASSWORD: ${{ env.POSTGRES_PASSWORD }}
 
       - name: Seed database
         run: python seed.py
@@ -105,6 +169,10 @@ jobs:
           python -m pytest -q \
             --cov=main \
             --cov=database \
+            --cov=models \
+            --cov=auth \
+            --cov=auth_models \
+            --cov=routers \
             --cov=services \
             --cov-report=term-missing \
             --cov-report=xml:coverage.xml \
@@ -114,7 +182,7 @@ jobs:
 
       - name: Upload backend quality and test evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backend-quality-test-evidence
           path: |
@@ -132,7 +200,7 @@ jobs:
         working-directory: frontend
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
@@ -145,6 +213,9 @@ jobs:
 
       - name: Lint frontend
         run: npm run lint
+
+      - name: Check frontend formatting
+        run: npm run format:check
 
       - name: Build frontend
         run: npm run build
@@ -164,7 +235,7 @@ jobs:
 
       - name: Upload frontend dependency audit evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: frontend-dependency-audit-evidence
           path: reports/npm-audit.json

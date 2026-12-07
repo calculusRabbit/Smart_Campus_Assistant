@@ -5,7 +5,7 @@ extend-exclude = [
     "data.py",
     "database.py",
     "seed.py",
-    "dummy_data_populator_v0.5.0.py",
+    "dummy_data_populator_v0.6.0.py",
     "services/rag/",
 ]
 
@@ -32,10 +32,15 @@ python_version = "3.12"
 files = [
     "main.py",
     "models.py",
-    "services/recommendation_service.py",
-  #  "services/rag",
+    "services/",
+    "routers/",
+    "scripts/",
+    "database.py",
+    "auth_models.py"
 ]
 exclude = [
+    "^services/rag/",
+    "^services/ml/",
     "^services/rag/tests/",
     "^services/rag/data/",
 ]
@@ -50,7 +55,11 @@ show_error_codes = true
 branch = true
 source = [
     "main",
+    "database",
     "models",
+    "auth",
+    "auth_models",
+    "routers",
     "services",
 ]
 omit = [
