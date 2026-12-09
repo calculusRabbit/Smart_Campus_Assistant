@@ -9,6 +9,7 @@ from pydantic import (
     EmailStr,
     Field,
     SecretStr,  # restricts password display
+    StrictBool,
     StringConstraints,
     field_validator,
     model_validator,
@@ -68,6 +69,7 @@ type NewPassword = Annotated[
 class SignupRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")  # reject extra JSON fiellds
 
+    accepted_terms: StrictBool
     username: str = Field(
         min_length=5,
         max_length=30,

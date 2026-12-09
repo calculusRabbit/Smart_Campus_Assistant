@@ -19,6 +19,7 @@ export default function SignUp({ goTo }) {
   const [zipcode, setZipcode] = useState("");
   const [location, setLocation] = useState(null);
   const [isPrimary, setIsPrimary] = useState(true);
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
 
   function useLocation() {
     if (!navigator.geolocation) {
@@ -57,6 +58,10 @@ export default function SignUp({ goTo }) {
 
     if (!institution || !captcha) {
       setError("Select an institution and complete the CAPTCHA");
+      return;
+    }
+    if (!agreedToTerms) {
+      setError("You must agree to the Terms of Service and Privacy Policy.");
       return;
     }
     // GUYS!!! this is not enough btw, backend needs to check all this too
@@ -128,6 +133,7 @@ export default function SignUp({ goTo }) {
         zipcode: zipcode || null,
         ...(location ?? {}),
         is_primary: isPrimary,
+        accepted_terms: agreedToTerms,
         password: password,
         interests: interestList,
         ...institution,
@@ -292,7 +298,19 @@ export default function SignUp({ goTo }) {
 
           <p className={styles.label}>Pick some tags too</p>
           <div className={styles.pills}>{interestButtons}</div>
-
+          <label>
+            <input
+              type="checkbox"
+              name="accepted_terms"
+              checked={agreedToTerms}
+              onChange={(e) => setAgreedToTerms(e.target.checked)}
+              required
+            />{" "}
+            I agree to the{" "}
+            <a href="/terms" target="_blank" rel="noopener noreferrer">
+              Terms of Service and Privacy Policy
+            </a>
+          </label>
           <Captcha key={captchaKey} action="signup" />
 
           <button type="submit" className={styles.button}>

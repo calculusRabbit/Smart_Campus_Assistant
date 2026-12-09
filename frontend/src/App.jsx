@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Terms from "./pages/Terms";
 import {
   Navigate,
   Route,
@@ -228,7 +229,7 @@ function App() {
           </RequireVerified>
         }
       />
-
+      <Route path="/terms" element={<Terms />} />
       <Route path="*" element={<NotFound goTo={goTo} />} />
     </Routes>
   );

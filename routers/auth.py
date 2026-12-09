@@ -63,6 +63,11 @@ def _set_refresh_cookie(response: Response, token: str) -> None:
 
 @router.post("/signup", status_code=201, dependencies=[Depends(limit_signup)])
 def signup(request: SignupRequest, response: Response) -> dict[str, Any]:
+    if request.accepted_terms is not True:
+        raise HTTPException(
+            status_code=400,
+            detail="You must agree to the Terms of Service and Privacy Policy.",
+        )
     check_captcha(request.captcha, "signup")
     response.headers["Cache-Control"] = "no-store"
     return service.signup(request)
