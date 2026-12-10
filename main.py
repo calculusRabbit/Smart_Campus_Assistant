@@ -119,6 +119,64 @@ def get_events() -> dict[str, Any]:
     return {"events": get_events_from_database()}
 
 
+@app.get("/events/upcoming")
+def get_upcoming_events() -> dict[str, Any]:
+    import json
+    from datetime import datetime
+
+    from services.event_recommender import list_upcoming_events
+    from services.rag.config import ALL_EVENTS_PATH
+
+    try:
+        records = json.loads(ALL_EVENTS_PATH.read_text(encoding="utf-8"))
+        events = list_upcoming_events(
+            records,
+            limit=len(records),
+        )
+        events.sort(
+            key=lambda event: datetime.strptime(
+                f"{event['event_date']} {event['event_time']}",
+                "%Y-%m-%d %I:%M %p",
+            )
+        )
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Upcoming campus events are temporarily unavailable.",
+        ) from error
+
+    return {"events": events}
+
+
+@app.get(
+    "/students/{student_id}/events/upcoming",
+    dependencies=[Depends(require_student_owner)],
+)
+def get_personalized_upcoming_events(student_id: int) -> dict[str, Any]:
+    from datetime import datetime
+
+    interests = get_student_interests(student_id)
+
+    if not interests:
+        return get_upcoming_events()
+
+    try:
+        events = get_recommender().personalized_upcoming(profile_to_text(interests))
+
+        events.sort(
+            key=lambda event: datetime.strptime(
+                f"{event['event_date']} {event['event_time']}",
+                "%Y-%m-%d %I:%M %p",
+            )
+        )
+
+    except Exception as error:
+        print("Personalized upcoming events unavailable:", type(error).__name__)
+        return get_upcoming_events()
+
+    return {"events": events}
+
+
 @app.get("/dining")
 def get_dining() -> dict[str, Any]:
     return {"dining": get_dining_from_database()}
