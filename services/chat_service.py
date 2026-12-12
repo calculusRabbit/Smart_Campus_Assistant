@@ -35,6 +35,58 @@ def require_student_at_school(
         )
 
 
+def require_automatic_chat_access(
+    conn: Connection[Any],
+    username: str,
+    conversation_id: int,
+) -> None:
+    """Reject stale or ineligible automatic study group membership."""
+    row = conn.execute(
+        """
+        SELECT EXISTS (
+            SELECT 1
+            FROM course_study_groups
+            WHERE conversation_id = %s
+        ) AS managed,
+        EXISTS (
+            SELECT 1
+            FROM course_study_groups g
+            JOIN student_course_interests i
+              ON i.course_id = g.course_id
+            JOIN students s
+              ON s.student_id = i.student_id
+            JOIN users u
+              ON u.username = s.username
+            JOIN student_course_grouping_preferences p
+              ON p.student_id = s.student_id
+            JOIN enrolments e
+              ON e.student_id = s.student_id
+             AND e.school_id = g.school_id
+            JOIN memberships gm
+              ON gm.group_id = g.group_id
+             AND gm.username = s.username
+            WHERE g.conversation_id = %s
+              AND s.username = %s
+              AND u.account_type = 'student'
+              AND u.deleted_timestamp IS NULL
+              AND NOT u.self_deactivated
+              AND s.deleted_timestamp IS NULL
+              AND s.account_status = 'open'
+              AND p.enabled = TRUE
+              AND i.auto_join_allowed = TRUE
+              AND gm.membership_status = 'active'
+        ) AS eligible
+        """,
+        (conversation_id, conversation_id, username),
+    ).fetchone()
+
+    if row is None or (row["managed"] and not row["eligible"]):
+        raise HTTPException(
+            status_code=404,
+            detail="Conversation not found.",
+        )
+
+
 def require_chat_member(
     conn: Connection[Any],
     username: str,
@@ -63,6 +115,7 @@ def require_chat_member(
         )
 
     require_student_at_school(conn, username, row["school_id"])
+    require_automatic_chat_access(conn, username, conversation_id)
     return dict(row)
 
 
@@ -73,6 +126,21 @@ def require_group_owner(
 ) -> dict[str, Any]:
     """Require the owner role in a group conversation."""
     conversation = require_chat_member(conn, username, conversation_id)
+
+    managed = conn.execute(
+        """
+        SELECT 1
+        FROM course_study_groups
+        WHERE conversation_id = %s
+        """,
+        (conversation_id,),
+    ).fetchone()
+
+    if managed is not None:
+        raise HTTPException(
+            status_code=403,
+            detail="Automatic study groups are system-managed.",
+        )
 
     if conversation["conversation_type"] != "group" or conversation["member_role"] != "owner":
         raise HTTPException(

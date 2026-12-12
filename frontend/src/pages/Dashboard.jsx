@@ -28,10 +28,13 @@ function EventCard({ event, saved, onToggleSave, index }) {
       </p>
       <p>{event.event_description}</p>
 
-      {/* no score from the backend yet */}
-      {event.score !== undefined && (
+      {Number.isFinite(event.similarity_score) && (
+        <p>Similarity score: {event.similarity_score}%</p>
+      )}
+
+      {Number.isFinite(event.score) && (
         <p className={event.score >= 50 ? styles.matchGood : styles.matchOk}>
-          {getScoreLabel(event.score)}: {event.score}%
+          Recommendation score: {event.score}%
         </p>
       )}
 
@@ -46,15 +49,6 @@ function EventCard({ event, saved, onToggleSave, index }) {
       </div>
     </div>
   );
-}
-
-// words next to the number so it is not only a color (color blind people)
-function getScoreLabel(score) {
-  if (score >= 50) {
-    return "Strong match";
-  } else {
-    return "Possible match";
-  }
 }
 
 function getGreeting() {
@@ -91,6 +85,13 @@ function chatDataToLines(result) {
           item.event_time +
           " | " +
           item.event_location +
+          (result.intent === "recommendations" &&
+          Number.isFinite(item.similarity_score)
+            ? " | Similarity score: " + item.similarity_score + "%"
+            : "") +
+          (result.intent === "recommendations" && Number.isFinite(item.score)
+            ? " | Recommendation score: " + item.score + "%"
+            : "") +
           (item.url ? " | " + item.url : ""),
       );
     } else if (result.intent === "dining") {

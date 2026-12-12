@@ -94,6 +94,8 @@ def test_regular_member_cannot_invite_students(app, student, monkeypatch):
                 "member_role": "member",
             },
             {"?column?": 1},
+            {"managed": False, "eligible": False},
+            None,
         ],
     )
 
@@ -126,6 +128,7 @@ def test_member_can_leave_group(app, student, monkeypatch):
     connection = fake_connection(
         monkeypatch,
         [
+            None,
             {
                 "conversation_id": 1,
                 "school_id": 1,
@@ -133,6 +136,7 @@ def test_member_can_leave_group(app, student, monkeypatch):
                 "member_role": "member",
             },
             {"eligible": 1},
+            {"managed": False, "eligible": False},
         ],
     )
 
@@ -308,6 +312,7 @@ def test_socket_ticket_has_correct_claims(app, student, monkeypatch):
                 "member_role": "member",
             },
             {"eligible": 1},
+            {"managed": False, "eligible": False},
         ],
     )
 

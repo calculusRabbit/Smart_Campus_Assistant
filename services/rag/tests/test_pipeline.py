@@ -93,8 +93,7 @@ def test_two_bad_generations_return_fallback(monkeypatch):
     )
 
     assert answer == (
-        "I couldn't generate a reliable answer right now. "
-        "Please try asking your question again."
+        "I couldn't generate a reliable answer right now. Please try asking your question again."
     )
     assert call_count == 2
     assert "[1]" in sources
@@ -204,6 +203,7 @@ def test_conversation_history_is_included(monkeypatch):
     assert answer == "The Japan Festival is a WSU event."
     assert "[1]" in sources
 
+
 def test_reasoning_without_closing_tag_is_bad():
     answer = (
         "Okay, let me tackle this question. "
@@ -214,6 +214,7 @@ def test_reasoning_without_closing_tag_is_bad():
 
     assert is_bad_generation(answer) is True
 
+
 def test_ollama_successful_generation(monkeypatch):
     from services.rag import pipeline
 
@@ -222,11 +223,7 @@ def test_ollama_successful_generation(monkeypatch):
             pass
 
         def json(self):
-            return {
-                "message": {
-                    "content": "The Japan Festival is a WSU event."
-                }
-            }
+            return {"message": {"content": "The Japan Festival is a WSU event."}}
 
     def fake_post(url, json, timeout):
         assert url.endswith("/api/chat")
@@ -234,7 +231,7 @@ def test_ollama_successful_generation(monkeypatch):
         assert json["stream"] is False
         assert json["think"] is False
         assert json["options"]["temperature"] == 0
-        assert json["options"]["num_predict"] == 512
+        assert json["options"]["num_predict"] == 1024
         assert timeout == 120.0
         return FakeResponse()
 
@@ -258,8 +255,7 @@ def test_ollama_removes_qwen3_reasoning(monkeypatch):
             return {
                 "message": {
                     "content": (
-                        "<think>Internal reasoning</think>"
-                        "\nThe Japan Festival is a WSU event."
+                        "<think>Internal reasoning</think>\nThe Japan Festival is a WSU event."
                     )
                 }
             }
@@ -294,6 +290,4 @@ def test_ollama_http_failure(monkeypatch):
     monkeypatch.setattr(pipeline.httpx, "post", fake_post)
 
     with pytest.raises(httpx.HTTPStatusError):
-        pipeline.generate_with_ollama(
-            [{"role": "user", "content": "Hello"}]
-        )
+        pipeline.generate_with_ollama([{"role": "user", "content": "Hello"}])

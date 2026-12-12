@@ -157,6 +157,12 @@ jobs:
             -U "$POSTGRES_USER" \
             -d "$POSTGRES_DB" \
             -f migrations/011_chat_socket_tickets_UP.sql
+
+          psql -v ON_ERROR_STOP=1 \
+            -h "$POSTGRES_HOST" \
+            -U "$POSTGRES_USER" \
+            -d "$POSTGRES_DB" \
+            -f migrations/012_course_study_groups_UP.sql
           
         env:
           PGPASSWORD: ${{ env.POSTGRES_PASSWORD }}

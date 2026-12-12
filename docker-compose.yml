@@ -76,6 +76,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ./migrations/012_course_study_groups_UP.sql
+        target: /docker-entrypoint-initdb.d/012-course-study-groups.sql
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 5s

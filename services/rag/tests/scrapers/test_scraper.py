@@ -215,6 +215,8 @@ def test_scrape_event_filters_old_events(monkeypatch):
 def test_main_saves_and_merges_events(monkeypatch, tmp_path):
     from scrapers import scraper
 
+    monkeypatch.chdir(tmp_path)
+
     output_file = tmp_path / "events.json"
     monkeypatch.setattr(scraper, "OUTPUT_FILE", output_file)
 
