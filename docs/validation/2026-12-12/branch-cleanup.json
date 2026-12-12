@@ -1,0 +1,30 @@
+[
+  {
+    "branch": "feature/router",
+    "tip": "8348f87e48dd1e70c3505837a10f5bc8847f428e"
+  },
+  {
+    "branch": "feature/e2e-tests",
+    "tip": "08131deb185add430f2d47cca5342085c6a96448"
+  },
+  {
+    "branch": "feature/ui-updates",
+    "tip": "e85a231ede767204bba323e992fe883ed3ef51f7"
+  },
+  {
+    "branch": "feature/sign-up-page",
+    "tip": "6609d4097e75d640413b60720ac36d0d65fa0bc5"
+  },
+  {
+    "branch": "fix/format-dashboard",
+    "tip": "80fff0fb9220d65ede56943ec1aee06c1138a51e"
+  },
+  {
+    "branch": "docs/update-ai-log",
+    "tip": "89da7d43dc6b49a41fbbff1edc92ee45d3c71d00"
+  },
+  {
+    "branch": "test/prototype-4-validation",
+    "tip": "c23c9699153840e936d3df7145d97eadbfa81ee0"
+  }
+]
