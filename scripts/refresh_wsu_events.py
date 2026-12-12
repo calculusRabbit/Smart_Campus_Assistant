@@ -40,15 +40,17 @@ def fetch_events(now: datetime) -> list[dict[str, Any]]:
     records: dict[str, dict[str, Any]] = {}
 
     for skip in range(0, 5000, PAGE_SIZE):
+        params: dict[str, str | int] = {
+            "endsAfter": now.isoformat(timespec="seconds"),
+            "orderByField": "endsOn",
+            "orderByDirection": "ascending",
+            "take": PAGE_SIZE,
+            "skip": skip,
+        }
+
         response = requests.get(
             BASE_URL,
-            params={
-                "endsAfter": now.isoformat(timespec="seconds"),
-                "orderByField": "endsOn",
-                "orderByDirection": "ascending",
-                "take": PAGE_SIZE,
-                "skip": skip,
-            },
+            params=params,
             headers={"User-Agent": "Mozilla/5.0"},
             timeout=30,
         )
