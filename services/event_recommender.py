@@ -299,6 +299,58 @@ class EventRecommender:
 
         return cls(events, index, embed)
 
+    def personalized_upcoming(
+        self,
+        likes_text: str,
+    ) -> list[dict[str, Any]]:
+        """Return upcoming events with personalized relevance scores."""
+        now = datetime.now(ZoneInfo("America/Chicago"))
+        today = now.date()
+
+        upcoming = list_upcoming_events(
+            self.events,
+            today=today,
+            now=now,
+            limit=len(self.events),
+        )
+
+        if not likes_text.strip() or not upcoming:
+            return upcoming
+
+        scores, ids = self.index.search(
+            self.embed(expand_interests(likes_text)),
+            len(self.events),
+        )
+
+        similarities = {
+            self.events[i]["source"] + "-" + self.events[i]["id"]: round(float(score) * 100, 2)
+            for score, i in zip(scores[0], ids[0], strict=True)
+            if 0 <= i < len(self.events)
+        }
+
+        recommended = self.recommend(
+            likes_text,
+            top_k=len(self.events),
+            today=today,
+            now=now,
+        )
+
+        ranking_scores = {
+            (event["event_id"], event["event_date"]): event["score"] for event in recommended
+        }
+
+        for event in upcoming:
+            event_id = event["event_id"]
+            key = (event_id, event["event_date"])
+
+            if event_id in similarities:
+                event["similarity_score"] = similarities[event_id]
+
+            if key in ranking_scores:
+                event["score"] = ranking_scores[key]
+
+        return upcoming
+
     def recommend(
         self,
         likes_text: str,
@@ -352,6 +404,7 @@ class EventRecommender:
                     "event_description": event["description"],
                     "event_category": categories[0] if len(categories) > 0 else "general",
                     "url": event["url"],
+                    "similarity_score": round(float(score) * 100, 2),
                     "score": round(final_score * 100),
                 }
             )

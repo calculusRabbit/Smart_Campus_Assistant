@@ -203,6 +203,35 @@ def list_my_chats(user: CurrentUser) -> list[dict[str, Any]]:
             WHERE m.username = %s
               AND s.deleted_timestamp IS NULL
               AND s.account_status = 'open'
+              AND (
+                  NOT EXISTS (
+                      SELECT 1
+                      FROM course_study_groups ag
+                      WHERE ag.conversation_id = c.conversation_id
+                  )
+                  OR EXISTS (
+                      SELECT 1
+                      FROM course_study_groups ag
+                      JOIN student_course_interests i
+                        ON i.course_id = ag.course_id
+                       AND i.student_id = s.student_id
+                      JOIN student_course_grouping_preferences p
+                        ON p.student_id = s.student_id
+                      JOIN users u
+                        ON u.username = s.username
+                      JOIN memberships gm
+                        ON gm.group_id = ag.group_id
+                       AND gm.username = s.username
+                      WHERE ag.conversation_id = c.conversation_id
+                        AND ag.school_id = e.school_id
+                        AND p.enabled = TRUE
+                        AND i.auto_join_allowed = TRUE
+                        AND u.account_type = 'student'
+                        AND u.deleted_timestamp IS NULL
+                        AND NOT u.self_deactivated
+                        AND gm.membership_status = 'active'
+                  )
+              )
             ORDER BY c.created_at DESC
             """,
             (username,),
@@ -329,6 +358,43 @@ def add_group_member(
         }
 
 
+def _leave_automatic_chat(
+    conn: Any,
+    conversation_id: int,
+    user: dict[str, Any],
+) -> bool:
+    """Persist automatic group leave preferences when applicable."""
+    from services.course_group_membership import (
+        lock_course_grouping,
+        set_course_auto_join,
+    )
+
+    managed = conn.execute(
+        """
+        SELECT course_id
+        FROM course_study_groups
+        WHERE conversation_id = %s
+        """,
+        (conversation_id,),
+    ).fetchone()
+
+    if managed is None:
+        return False
+
+    lock_course_grouping(conn)
+    require_chat_member(conn, user["username"], conversation_id)
+
+    changed = set_course_auto_join(conn, user["student_id"], managed["course_id"], False)
+
+    if not changed:
+        raise HTTPException(
+            status_code=404,
+            detail="Study group interest not found.",
+        )
+
+    return True
+
+
 @router.delete("/{conversation_id}/members/me")
 def leave_group_chat(
     conversation_id: int,
@@ -338,6 +404,12 @@ def leave_group_chat(
     username = user["username"]
 
     with get_connection() as conn:
+        if _leave_automatic_chat(conn, conversation_id, user):
+            return {
+                "conversation_id": conversation_id,
+                "left": True,
+            }
+
         # Serialize membership updates for this conversation.
         conn.execute(
             "SELECT pg_advisory_xact_lock(%s)",

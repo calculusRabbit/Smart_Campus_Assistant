@@ -25,6 +25,7 @@ from models import ChatRequest, RecommendationRequest, StudentInterestsRequest
 from routers.auth import router as auth_router
 from routers.chat import router as chat_router
 from routers.chat_ws import router as chat_ws_router
+from routers.course_groups import router as course_groups_router
 from routers.reviews import router as reviews_router
 from routers.verification import router as verification_router
 from services.appointments import router as appointments_router
@@ -50,6 +51,7 @@ app.include_router(auth_router)
 app.include_router(verification_router)
 app.include_router(chat_router)
 app.include_router(chat_ws_router)
+app.include_router(course_groups_router)
 app.include_router(reviews_router)
 
 # let the react app (vite runs on 5173) call this backend
@@ -115,6 +117,64 @@ def ready() -> dict[str, str]:
 @app.get("/events")
 def get_events() -> dict[str, Any]:
     return {"events": get_events_from_database()}
+
+
+@app.get("/events/upcoming")
+def get_upcoming_events() -> dict[str, Any]:
+    import json
+    from datetime import datetime
+
+    from services.event_recommender import list_upcoming_events
+    from services.rag.config import ALL_EVENTS_PATH
+
+    try:
+        records = json.loads(ALL_EVENTS_PATH.read_text(encoding="utf-8"))
+        events = list_upcoming_events(
+            records,
+            limit=len(records),
+        )
+        events.sort(
+            key=lambda event: datetime.strptime(
+                f"{event['event_date']} {event['event_time']}",
+                "%Y-%m-%d %I:%M %p",
+            )
+        )
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Upcoming campus events are temporarily unavailable.",
+        ) from error
+
+    return {"events": events}
+
+
+@app.get(
+    "/students/{student_id}/events/upcoming",
+    dependencies=[Depends(require_student_owner)],
+)
+def get_personalized_upcoming_events(student_id: int) -> dict[str, Any]:
+    from datetime import datetime
+
+    interests = get_student_interests(student_id)
+
+    if not interests:
+        return get_upcoming_events()
+
+    try:
+        events = get_recommender().personalized_upcoming(profile_to_text(interests))
+
+        events.sort(
+            key=lambda event: datetime.strptime(
+                f"{event['event_date']} {event['event_time']}",
+                "%Y-%m-%d %I:%M %p",
+            )
+        )
+
+    except Exception as error:
+        print("Personalized upcoming events unavailable:", type(error).__name__)
+        return get_upcoming_events()
+
+    return {"events": events}
 
 
 @app.get("/dining")

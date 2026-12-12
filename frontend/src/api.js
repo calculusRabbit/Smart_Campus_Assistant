@@ -188,7 +188,18 @@ export async function changePassword(currentPassword, newPassword) {
 }
 
 export async function getEvents() {
-  const res = await fetch(BASE_URL + "/events");
+  const user = getUser();
+
+  if (user?.id != null) {
+    const response = await apiFetch(`/students/${user.id}/events/upcoming`);
+    const data = await response.json();
+    return data.events;
+  }
+
+  const res = await fetch(BASE_URL + "/events/upcoming");
+  if (!res.ok) {
+    throw new Error("Unable to load upcoming campus events.");
+  }
   const data = await res.json();
   return data.events;
 }
