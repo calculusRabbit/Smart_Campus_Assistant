@@ -191,9 +191,7 @@ export async function getEvents() {
   const user = getUser();
 
   if (user?.id != null) {
-    const response = await apiFetch(
-      `/students/${user.id}/events/upcoming`,
-    );
+    const response = await apiFetch(`/students/${user.id}/events/upcoming`);
     const data = await response.json();
     return data.events;
   }

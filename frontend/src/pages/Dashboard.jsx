@@ -29,9 +29,7 @@ function EventCard({ event, saved, onToggleSave, index }) {
       <p>{event.event_description}</p>
 
       {Number.isFinite(event.similarity_score) && (
-        <p>
-          Similarity score: {event.similarity_score}%
-        </p>
+        <p>Similarity score: {event.similarity_score}%</p>
       )}
 
       {Number.isFinite(event.score) && (
@@ -91,8 +89,7 @@ function chatDataToLines(result) {
           Number.isFinite(item.similarity_score)
             ? " | Similarity score: " + item.similarity_score + "%"
             : "") +
-          (result.intent === "recommendations" &&
-          Number.isFinite(item.score)
+          (result.intent === "recommendations" && Number.isFinite(item.score)
             ? " | Recommendation score: " + item.score + "%"
             : "") +
           (item.url ? " | " + item.url : ""),

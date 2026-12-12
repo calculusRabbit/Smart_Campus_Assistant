@@ -1,10 +1,6 @@
 import { useEffect, useState } from "react";
 import ReviewExplorer from "../components/ReviewExplorer";
-import {
-  fetchInstructorAverages,
-  postReview,
-  getProfessors,
-} from "../api";
+import { fetchInstructorAverages, postReview, getProfessors } from "../api";
 import NavBar from "../components/NavBar";
 import styles from "./ProfessorPage.module.css";
 
@@ -21,7 +17,6 @@ const allTags = [
 const maxCharacters = 500;
 
 export default function ProfessorPage({ goTo, professorId }) {
-
   const [professor, setProfessor] = useState(null);
   const [averages, setAverages] = useState(null);
   const [reloads, setReloads] = useState(0);
@@ -48,8 +43,6 @@ export default function ProfessorPage({ goTo, professorId }) {
         }
       }
     });
-
-
   }, [professorId]);
 
   useEffect(() => {
@@ -62,7 +55,9 @@ export default function ProfessorPage({ goTo, professorId }) {
       .catch((err) => {
         if (active) setRatingError(err.message);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [professorId, reloads]);
 
   function toggleTag(name) {
@@ -131,9 +126,7 @@ export default function ProfessorPage({ goTo, professorId }) {
 
   const summary = averages?.[professorId];
   const ratingCount = summary?.count ?? 0;
-  const average = summary
-    ? Number(summary.average).toFixed(1)
-    : "N/A";
+  const average = summary ? Number(summary.average).toFixed(1) : "N/A";
 
   let tagPills = [];
   for (let i = 0; i < allTags.length; i++) {
@@ -240,7 +233,11 @@ export default function ProfessorPage({ goTo, professorId }) {
               Post anonymously (shows as "Verified Student")
             </label>
 
-            <button type="submit" className={styles.primaryButton} disabled={submitting}>
+            <button
+              type="submit"
+              className={styles.primaryButton}
+              disabled={submitting}
+            >
               {submitting ? "Submitting..." : "Submit Review"}
             </button>
           </form>
