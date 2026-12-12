@@ -1,0 +1,479 @@
+[WebServer] (node:4061) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 113 tests using 1 worker
+
+(node:4062) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+light /login: 0 problems
+  ✓    1 [desktop] › e2e/accessibility.spec.js:34:5 › light mode › axe scan /login (1.3s)
+
+light /signup: 0 problems
+  ✓    2 [desktop] › e2e/accessibility.spec.js:39:5 › light mode › axe scan /signup (1.0s)
+
+light /forgot-password: 0 problems
+
+light /reset-password: 0 problems
+  ✓    3 [desktop] › e2e/accessibility.spec.js:47:5 › light mode › axe scan /forgot-password and /reset-password (1.1s)
+
+light /dashboard: 0 problems
+  ✓    4 [desktop] › e2e/accessibility.spec.js:61:5 › light mode › axe scan /dashboard (3.2s)
+
+light /reviews: 0 problems
+
+light /professors/:id: 0 problems
+  ✓    5 [desktop] › e2e/accessibility.spec.js:67:5 › light mode › axe scan reviews and professor page (2.9s)
+
+light /groups: 0 problems
+  ✓    6 [desktop] › e2e/accessibility.spec.js:80:5 › light mode › axe scan /groups (2.0s)
+
+light /profile: 0 problems
+
+light /verification: 0 problems
+  ✓    7 [desktop] › e2e/accessibility.spec.js:87:5 › light mode › axe scan /profile and /verification (2.4s)
+
+light /appointments: 0 problems
+
+light /ml-classifier: 0 problems
+  ✓    8 [desktop] › e2e/accessibility.spec.js:98:5 › light mode › axe scan /appointments and /ml-classifier (1.7s)
+
+dark /login: 0 problems
+  ✓    9 [desktop] › e2e/accessibility.spec.js:34:5 › dark mode › axe scan /login (660ms)
+
+dark /signup: 0 problems
+  ✓   10 [desktop] › e2e/accessibility.spec.js:39:5 › dark mode › axe scan /signup (958ms)
+
+dark /forgot-password: 0 problems
+
+dark /reset-password: 0 problems
+  ✓   11 [desktop] › e2e/accessibility.spec.js:47:5 › dark mode › axe scan /forgot-password and /reset-password (1.2s)
+
+dark /dashboard: 0 problems
+  ✓   12 [desktop] › e2e/accessibility.spec.js:61:5 › dark mode › axe scan /dashboard (1.6s)
+
+dark /reviews: 0 problems
+
+dark /professors/:id: 0 problems
+  ✓   13 [desktop] › e2e/accessibility.spec.js:67:5 › dark mode › axe scan reviews and professor page (2.4s)
+
+dark /groups: 0 problems
+  ✓   14 [desktop] › e2e/accessibility.spec.js:80:5 › dark mode › axe scan /groups (1.8s)
+
+dark /profile: 0 problems
+
+dark /verification: 0 problems
+  ✓   15 [desktop] › e2e/accessibility.spec.js:87:5 › dark mode › axe scan /profile and /verification (2.2s)
+
+dark /appointments: 0 problems
+
+dark /ml-classifier: 0 problems
+  ✓   16 [desktop] › e2e/accessibility.spec.js:98:5 › dark mode › axe scan /appointments and /ml-classifier (1.6s)
+
+colorblind /login: 0 problems
+  ✓   17 [desktop] › e2e/accessibility.spec.js:34:5 › colorblind mode › axe scan /login (588ms)
+
+colorblind /signup: 0 problems
+  ✓   18 [desktop] › e2e/accessibility.spec.js:39:5 › colorblind mode › axe scan /signup (951ms)
+
+colorblind /forgot-password: 0 problems
+
+colorblind /reset-password: 0 problems
+  ✓   19 [desktop] › e2e/accessibility.spec.js:47:5 › colorblind mode › axe scan /forgot-password and /reset-password (1.1s)
+
+colorblind /dashboard: 0 problems
+  ✓   20 [desktop] › e2e/accessibility.spec.js:61:5 › colorblind mode › axe scan /dashboard (1.5s)
+
+colorblind /reviews: 0 problems
+
+colorblind /professors/:id: 0 problems
+  ✓   21 [desktop] › e2e/accessibility.spec.js:67:5 › colorblind mode › axe scan reviews and professor page (1.6s)
+
+colorblind /groups: 0 problems
+  ✓   22 [desktop] › e2e/accessibility.spec.js:80:5 › colorblind mode › axe scan /groups (1.2s)
+
+colorblind /profile: 0 problems
+
+colorblind /verification: 0 problems
+  ✓   23 [desktop] › e2e/accessibility.spec.js:87:5 › colorblind mode › axe scan /profile and /verification (1.7s)
+
+colorblind /appointments: 0 problems
+
+colorblind /ml-classifier: 0 problems
+  ✓   24 [desktop] › e2e/accessibility.spec.js:98:5 › colorblind mode › axe scan /appointments and /ml-classifier (1.7s)
+  ✓   25 [desktop] › e2e/appointments.spec.js:14:1 › request an appointment and see it in my appointments (999ms)
+  ✓   26 [desktop] › e2e/appointments.spec.js:39:1 › the appointment form does not send when it is empty (1.3s)
+  ✓   27 [desktop] › e2e/auth.spec.js:4:1 › wrong password shows an error and stays on login (776ms)
+  ✓   28 [desktop] › e2e/auth.spec.js:12:1 › register link opens the sign up page with the captcha (757ms)
+  ✓   29 [desktop] › e2e/auth.spec.js:27:1 › sign up needs the password to match (594ms)
+  ✓   30 [desktop] › e2e/auth.spec.js:40:1 › sign up shows which password rules are done (488ms)
+  ✓   31 [desktop] › e2e/auth.spec.js:56:1 › profile page has the deactivate form with password and captcha (1.2s)
+  ✓   32 [desktop] › e2e/auth.spec.js:69:1 › verified student cannot open the verification page (2.0s)
+  ✘   33 [desktop] › e2e/auth.spec.js:77:1 › not verified student is sent to the verification page (5.6s)
+(node:4355) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   34 [desktop] › e2e/auth.spec.js:88:1 › not verified student cannot open reviews (5.9s)
+(node:4372) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   35 [desktop] › e2e/keyboard.spec.js:6:1 › login page goes username, password, button with Tab (835ms)
+  ✘   36 [desktop] › e2e/keyboard.spec.js:19:1 › you can log in with only the keyboard (5.4s)
+(node:4388) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   37 [desktop] › e2e/keyboard.spec.js:30:1 › the menu opens and works with the keyboard (1.5s)
+  ✓   38 [desktop] › e2e/keyboard.spec.js:50:1 › the dropdown still works after going to another page (926ms)
+  ✓   39 [desktop] › e2e/navigation.spec.js:4:1 › logged out user is sent to the login page (837ms)
+  ✓   40 [desktop] › e2e/navigation.spec.js:17:1 › login goes to the dashboard and logout comes back (935ms)
+  ✓   41 [desktop] › e2e/navigation.spec.js:28:1 › dashboard shows the week calendar with the classes (866ms)
+  ✘   42 [desktop] › e2e/navigation.spec.js:38:1 › logged in user cannot see the login page (5.5s)
+(node:4473) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   43 [desktop] › e2e/navigation.spec.js:47:1 › dropdown opens each page with its own url (1.7s)
+  ✓   44 [desktop] › e2e/navigation.spec.js:67:1 › group chat shows a message after sending it (892ms)
+  ✓   45 [desktop] › e2e/navigation.spec.js:81:1 › group chat search filters the list (916ms)
+  ✓   46 [desktop] › e2e/navigation.spec.js:90:1 › browser back button goes to the page before (858ms)
+  ✘   47 [desktop] › e2e/navigation.spec.js:100:1 › refresh keeps you logged in (30.3s)
+(node:4527) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   48 [desktop] › e2e/navigation.spec.js:107:1 › unknown url shows the 404 page (716ms)
+  ✓   49 [desktop] › e2e/password.spec.js:4:1 › forgot password link opens the reset page and goes back (513ms)
+  ✓   50 [desktop] › e2e/password.spec.js:19:1 › reset link without a token says it is missing (360ms)
+  ✓   51 [desktop] › e2e/password.spec.js:28:1 › reset password needs both passwords to match (449ms)
+  ✓   52 [desktop] › e2e/password.spec.js:40:1 › change password on the profile checks the new passwords match (959ms)
+  ✓   53 [desktop] › e2e/reviews.spec.js:5:1 › search finds a professor and opens the professor page (1.1s)
+  ✓   54 [desktop] › e2e/reviews.spec.js:27:1 › search with no match shows an empty message (732ms)
+(node:4570) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+light /login: 0 problems
+  ✓   55 [safari] › e2e/accessibility.spec.js:34:5 › light mode › axe scan /login (1.6s)
+
+light /signup: 0 problems
+  ✓   56 [safari] › e2e/accessibility.spec.js:39:5 › light mode › axe scan /signup (941ms)
+
+light /forgot-password: 0 problems
+
+light /reset-password: 0 problems
+  ✓   57 [safari] › e2e/accessibility.spec.js:47:5 › light mode › axe scan /forgot-password and /reset-password (1.1s)
+
+light /dashboard: 0 problems
+  ✓   58 [safari] › e2e/accessibility.spec.js:61:5 › light mode › axe scan /dashboard (1.9s)
+
+light /reviews: 0 problems
+
+light /professors/:id: 0 problems
+  ✓   59 [safari] › e2e/accessibility.spec.js:67:5 › light mode › axe scan reviews and professor page (1.9s)
+
+light /groups: 0 problems
+  ✓   60 [safari] › e2e/accessibility.spec.js:80:5 › light mode › axe scan /groups (1.4s)
+
+light /profile: 0 problems
+  ✘   61 [safari] › e2e/accessibility.spec.js:87:5 › light mode › axe scan /profile and /verification (6.5s)
+(node:4611) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+light /appointments: 0 problems
+
+light /ml-classifier: 0 problems
+  ✓   62 [safari] › e2e/accessibility.spec.js:98:5 › light mode › axe scan /appointments and /ml-classifier (2.1s)
+
+dark /login: 0 problems
+  ✓   63 [safari] › e2e/accessibility.spec.js:34:5 › dark mode › axe scan /login (767ms)
+
+dark /signup: 0 problems
+  ✓   64 [safari] › e2e/accessibility.spec.js:39:5 › dark mode › axe scan /signup (926ms)
+
+dark /forgot-password: 0 problems
+
+dark /reset-password: 0 problems
+  ✓   65 [safari] › e2e/accessibility.spec.js:47:5 › dark mode › axe scan /forgot-password and /reset-password (1.4s)
+
+dark /dashboard: 0 problems
+  ✓   66 [safari] › e2e/accessibility.spec.js:61:5 › dark mode › axe scan /dashboard (1.6s)
+
+dark /reviews: 0 problems
+
+dark /professors/:id: 0 problems
+  ✓   67 [safari] › e2e/accessibility.spec.js:67:5 › dark mode › axe scan reviews and professor page (1.8s)
+
+dark /groups: 0 problems
+  ✓   68 [safari] › e2e/accessibility.spec.js:80:5 › dark mode › axe scan /groups (1.3s)
+
+dark /profile: 0 problems
+  ✘   69 [safari] › e2e/accessibility.spec.js:87:5 › dark mode › axe scan /profile and /verification (6.4s)
+(node:4657) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+dark /appointments: 0 problems
+
+dark /ml-classifier: 0 problems
+  ✓   70 [safari] › e2e/accessibility.spec.js:98:5 › dark mode › axe scan /appointments and /ml-classifier (2.1s)
+
+colorblind /login: 0 problems
+  ✓   71 [safari] › e2e/accessibility.spec.js:34:5 › colorblind mode › axe scan /login (740ms)
+
+colorblind /signup: 0 problems
+  ✓   72 [safari] › e2e/accessibility.spec.js:39:5 › colorblind mode › axe scan /signup (897ms)
+
+colorblind /forgot-password: 0 problems
+
+colorblind /reset-password: 0 problems
+  ✓   73 [safari] › e2e/accessibility.spec.js:47:5 › colorblind mode › axe scan /forgot-password and /reset-password (1.5s)
+
+colorblind /dashboard: 0 problems
+  ✓   74 [safari] › e2e/accessibility.spec.js:61:5 › colorblind mode › axe scan /dashboard (1.7s)
+
+colorblind /reviews: 0 problems
+
+colorblind /professors/:id: 0 problems
+  ✓   75 [safari] › e2e/accessibility.spec.js:67:5 › colorblind mode › axe scan reviews and professor page (1.9s)
+
+colorblind /groups: 0 problems
+  ✓   76 [safari] › e2e/accessibility.spec.js:80:5 › colorblind mode › axe scan /groups (1.3s)
+
+colorblind /profile: 0 problems
+  ✘   77 [safari] › e2e/accessibility.spec.js:87:5 › colorblind mode › axe scan /profile and /verification (6.3s)
+Testing stopped early after 8 maximum allowed failures.
+
+
+  1) [desktop] › e2e/auth.spec.js:77:1 › not verified student is sent to the verification page ─────
+
+    Error: expect(page).toHaveURL(expected) failed
+
+    Expected: "http://localhost:5174/verification"
+    Received: "http://localhost:5174/login"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveURL" with timeout 5000ms
+        14 × locator resolved to <html lang="en" data-theme="light">…</html>
+           - unexpected value "http://localhost:5174/login"
+
+
+      80 |   await login(page, PENDING);
+      81 |
+    > 82 |   await expect(page).toHaveURL("/verification");
+         |                      ^
+      83 |   await expect(
+      84 |     page.getByRole("heading", { name: "Student verification" }),
+      85 |   ).toBeVisible();
+        at /private/tmp/campus-validation-main/frontend/e2e/auth.spec.js:82:22
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../campus-validation-20261212/playwright-output/auth-not-verified-student-is-sent-to-the-verification-page-desktop/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../campus-validation-20261212/playwright-output/auth-not-verified-student-is-sent-to-the-verification-page-desktop/error-context.md
+
+  2) [desktop] › e2e/auth.spec.js:88:1 › not verified student cannot open reviews ──────────────────
+
+    Error: expect(page).toHaveURL(expected) failed
+
+    Expected: "http://localhost:5174/verification"
+    Received: "http://localhost:5174/login"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveURL" with timeout 5000ms
+        14 × locator resolved to <html lang="en" data-theme="light">…</html>
+           - unexpected value "http://localhost:5174/login"
+
+
+      88 | test("not verified student cannot open reviews", async ({ page }) => {
+      89 |   await login(page, PENDING);
+    > 90 |   await expect(page).toHaveURL("/verification");
+         |                      ^
+      91 |
+      92 |   await page.goto("/reviews");
+      93 |   await expect(page).toHaveURL("/verification");
+        at /private/tmp/campus-validation-main/frontend/e2e/auth.spec.js:90:22
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../campus-validation-20261212/playwright-output/auth-not-verified-student-cannot-open-reviews-desktop/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../campus-validation-20261212/playwright-output/auth-not-verified-student-cannot-open-reviews-desktop/error-context.md
+
+  3) [desktop] › e2e/keyboard.spec.js:19:1 › you can log in with only the keyboard ─────────────────
+
+    Error: expect(page).toHaveURL(expected) failed
+
+    Expected: "http://localhost:5174/dashboard"
+    Received: "http://localhost:5174/login"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveURL" with timeout 5000ms
+        13 × locator resolved to <html lang="en" data-theme="light">…</html>
+           - unexpected value "http://localhost:5174/login"
+
+
+      25 |   await page.keyboard.press("Enter");
+      26 |
+    > 27 |   await expect(page).toHaveURL("/dashboard");
+         |                      ^
+      28 | });
+      29 |
+      30 | test("the menu opens and works with the keyboard", async ({ page }) => {
+        at /private/tmp/campus-validation-main/frontend/e2e/keyboard.spec.js:27:22
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../campus-validation-20261212/playwright-output/keyboard-you-can-log-in-with-only-the-keyboard-desktop/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../campus-validation-20261212/playwright-output/keyboard-you-can-log-in-with-only-the-keyboard-desktop/error-context.md
+
+  4) [desktop] › e2e/navigation.spec.js:38:1 › logged in user cannot see the login page ────────────
+
+    Error: expect(page).toHaveURL(expected) failed
+
+    Expected: "http://localhost:5174/dashboard"
+    Received: "http://localhost:5174/login"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveURL" with timeout 5000ms
+        14 × locator resolved to <html lang="en" data-theme="light">…</html>
+           - unexpected value "http://localhost:5174/login"
+
+
+      38 | test("logged in user cannot see the login page", async ({ page }) => {
+      39 |   await login(page);
+    > 40 |   await expect(page).toHaveURL("/dashboard");
+         |                      ^
+      41 |
+      42 |   // back button goes to /login, the app should push us to the dashboard again
+      43 |   await page.goBack();
+        at /private/tmp/campus-validation-main/frontend/e2e/navigation.spec.js:40:22
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../campus-validation-20261212/playwright-output/navigation-logged-in-user-cannot-see-the-login-page-desktop/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../campus-validation-20261212/playwright-output/navigation-logged-in-user-cannot-see-the-login-page-desktop/error-context.md
+
+  5) [desktop] › e2e/navigation.spec.js:100:1 › refresh keeps you logged in ────────────────────────
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for locator('nav button[aria-expanded]')
+
+
+       at helpers.js:19
+
+      17 | // open a page from the dropdown in the top bar
+      18 | export async function openFromMenu(page, name) {
+    > 19 |   await page.locator("nav button[aria-expanded]").click();
+         |                                                   ^
+      20 |   await page.getByRole("button", { name, exact: true }).click();
+      21 | }
+      22 |
+        at openFromMenu (/private/tmp/campus-validation-main/frontend/e2e/helpers.js:19:51)
+        at /private/tmp/campus-validation-main/frontend/e2e/navigation.spec.js:102:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../campus-validation-20261212/playwright-output/navigation-refresh-keeps-you-logged-in-desktop/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../campus-validation-20261212/playwright-output/navigation-refresh-keeps-you-logged-in-desktop/error-context.md
+
+  6) [safari] › e2e/accessibility.spec.js:87:5 › light mode › axe scan /profile and /verification ──
+
+    Error: expect(page).toHaveURL(expected) failed
+
+    Expected: "http://localhost:5174/verification"
+    Received: "http://localhost:5174/dashboard"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveURL" with timeout 5000ms
+        13 × locator resolved to <html lang="en" data-theme="light">…</html>
+           - unexpected value "http://localhost:5174/dashboard"
+
+
+      92 |
+      93 |       await page.getByRole("button", { name: "Student verification" }).click();
+    > 94 |       await expect(page).toHaveURL("/verification");
+         |                          ^
+      95 |       await scan(page, theme + " /verification");
+      96 |     });
+      97 |
+        at /private/tmp/campus-validation-main/frontend/e2e/accessibility.spec.js:94:26
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../campus-validation-20261212/playwright-output/accessibility-light-mode-axe-scan-profile-and-verification-safari/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../campus-validation-20261212/playwright-output/accessibility-light-mode-axe-scan-profile-and-verification-safari/error-context.md
+
+  7) [safari] › e2e/accessibility.spec.js:87:5 › dark mode › axe scan /profile and /verification ───
+
+    Error: expect(page).toHaveURL(expected) failed
+
+    Expected: "http://localhost:5174/verification"
+    Received: "http://localhost:5174/dashboard"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveURL" with timeout 5000ms
+        13 × locator resolved to <html lang="en" data-theme="dark">…</html>
+           - unexpected value "http://localhost:5174/dashboard"
+
+
+      92 |
+      93 |       await page.getByRole("button", { name: "Student verification" }).click();
+    > 94 |       await expect(page).toHaveURL("/verification");
+         |                          ^
+      95 |       await scan(page, theme + " /verification");
+      96 |     });
+      97 |
+        at /private/tmp/campus-validation-main/frontend/e2e/accessibility.spec.js:94:26
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../campus-validation-20261212/playwright-output/accessibility-dark-mode-axe-scan-profile-and-verification-safari/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../campus-validation-20261212/playwright-output/accessibility-dark-mode-axe-scan-profile-and-verification-safari/error-context.md
+
+  8) [safari] › e2e/accessibility.spec.js:87:5 › colorblind mode › axe scan /profile and /verification 
+
+    Error: expect(page).toHaveURL(expected) failed
+
+    Expected: "http://localhost:5174/verification"
+    Received: "http://localhost:5174/dashboard"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveURL" with timeout 5000ms
+        13 × locator resolved to <html lang="en" data-theme="colorblind">…</html>
+           - unexpected value "http://localhost:5174/dashboard"
+
+
+      92 |
+      93 |       await page.getByRole("button", { name: "Student verification" }).click();
+    > 94 |       await expect(page).toHaveURL("/verification");
+         |                          ^
+      95 |       await scan(page, theme + " /verification");
+      96 |     });
+      97 |
+        at /private/tmp/campus-validation-main/frontend/e2e/accessibility.spec.js:94:26
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../campus-validation-20261212/playwright-output/accessibility-colorblind-m-1d526-an-profile-and-verification-safari/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../campus-validation-20261212/playwright-output/accessibility-colorblind-m-1d526-an-profile-and-verification-safari/error-context.md
+
+  8 failed
+    [desktop] › e2e/auth.spec.js:77:1 › not verified student is sent to the verification page ──────
+    [desktop] › e2e/auth.spec.js:88:1 › not verified student cannot open reviews ───────────────────
+    [desktop] › e2e/keyboard.spec.js:19:1 › you can log in with only the keyboard ──────────────────
+    [desktop] › e2e/navigation.spec.js:38:1 › logged in user cannot see the login page ─────────────
+    [desktop] › e2e/navigation.spec.js:100:1 › refresh keeps you logged in ─────────────────────────
+    [safari] › e2e/accessibility.spec.js:87:5 › light mode › axe scan /profile and /verification ───
+    [safari] › e2e/accessibility.spec.js:87:5 › dark mode › axe scan /profile and /verification ────
+    [safari] › e2e/accessibility.spec.js:87:5 › colorblind mode › axe scan /profile and /verification 
+  36 did not run
+  69 passed (2.9m)
+  1 error was not a part of any test, see above for details

@@ -20,8 +20,8 @@
     "@fullcalendar/react": "^6.1.22",
     "@fullcalendar/timegrid": "^6.1.22",
     "altcha": "^3.5.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.2.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "react-router-dom": "^7.18.5"
   },
   "devDependencies": {

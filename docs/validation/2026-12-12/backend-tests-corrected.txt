@@ -1,0 +1,79 @@
+........................................................................ [ 13%]
+........................................................................ [ 27%]
+........................................................................ [ 40%]
+........................................................................................................... [ 61%]
+........................................................................ [ 74%]
+........................................................................ [ 88%]
+..............................................................           [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.16-final-0 _______________
+
+Name                                               Stmts   Miss Branch BrPart  Cover   Missing
+----------------------------------------------------------------------------------------------
+auth.py                                               98     47     24      2    45%   20, 45, 49, 104-144, 163-209, 226-228, 233, 247-289
+auth_models.py                                        98      6     20      2    92%   27-34, 164, 167
+database.py                                          127      3     44      5    95%   34, 109->112, 193->197, 274, 276
+main.py                                              269     16     82     15    91%   200, 286, 398-400, 441->446, 443->446, 455-458, 478-480, 539-541, 652, 673, 677->679, 679->690, 681, 685->687, 687->689, 690->692
+models.py                                              9      0      0      0   100%
+routers/__init__.py                                    0      0      0      0   100%
+routers/auth.py                                      130     88     28      0    27%   53, 66-68, 77-98, 106-107, 116-134, 144-147, 155-161, 170-188, 193-194, 203-254, 259-263, 273-302
+routers/chat.py                                      142     47     30      6    61%   87-113, 129, 140-175, 185-211, 253, 261-273, 291-325, 350, 356, 387-441
+routers/chat_ws.py                                    74      5     24      4    91%   78-79, 106, 142, 154->135, 161
+routers/reviews.py                                    63     30      4      0    49%   24, 47, 68-71, 76, 87-88, 93-94, 99-100, 111-113, 123-137, 142-144, 155-157
+routers/verification.py                              126     71     20      0    38%   46, 54, 59-67, 75-118, 144-145, 154-156, 168-169, 178-180, 190-193, 202-205, 219-260, 265-268, 299-312, 334-392, 400-401, 410-411, 419
+services/__init__.py                                   0      0      0      0   100%
+services/appointments.py                              48     31     16      0    27%   28-129, 146-176
+services/auth_service.py                              74     19     18      0    77%   60-140, 234-235
+services/captcha_service.py                           32     19      6      0    34%   25-43, 47-79
+services/chat_live.py                                 48      4     12      4    87%   44->49, 46->49, 60, 83, 92-93
+services/chat_messages.py                             17      1      8      1    92%   53
+services/chat_service.py                              18      1      6      1    92%   83
+services/chat_socket_access.py                        14      0      2      0   100%
+services/chat_socket_auth.py                          31      0      6      0   100%
+services/chat_socket_tickets.py                        8      0      0      0   100%
+services/event_recommender.py                        213     38    102     30    76%   38, 45->47, 57->56, 64, 71-72, 252, 279, 296-298, 311, 312->314, 315, 317, 324, 367, 389, 398-409, 412, 432, 434, 445-455, 471, 475, 488, 500, 511, 514->519, 532, 534, 566, 572, 587->589
+services/institution_identity.py                     165     29     58     12    81%   22, 36, 41-42, 49, 82->85, 193->178, 212-213, 236, 239-252, 259, 308, 339-356, 367, 372, 377, 383
+services/institution_service.py                       78     63     24      0    15%   19-45, 52-61, 65, 74-82, 89-99, 103-114, 118-165, 178-185
+services/interest_expansion.py                        25      3     16      2    83%   57, 91-92
+services/mailer.py                                    16     12      4      0    20%   8-45
+services/ml/__init__.py                                0      0      0      0   100%
+services/ml/predictor.py                              21      0      2      0   100%
+services/ml/recommendation_enrichment.py              20      2      6      1    88%   19-20
+services/ml/router.py                                 10      0      0      0   100%
+services/ml/test_predictor.py                         25      0      0      0   100%
+services/ml/test_recommendation_enrichment.py         30      0      0      0   100%
+services/ml/test_router.py                            23      0      0      0   100%
+services/ml/theme_scoring.py                          20      1      2      0    95%   24
+services/ml/train.py                                  57     57      6      0     0%   1-117
+services/ml/train_themes.py                           57     57     10      0     0%   1-115
+services/origin_config.py                             18      0      8      0   100%
+services/password_service.py                          51     34     10      0    28%   22-51, 57-66, 70-97, 101-131
+services/rag/__init__.py                               0      0      0      0   100%
+services/rag/config.py                                24      0      0      0   100%
+services/rag/embed_and_load.py                        33     33      4      0     0%   1-65
+services/rag/gui.py                                   21     21      0      0     0%   1-40
+services/rag/pipeline.py                             111     11     42      5    88%   116->115, 118->121, 151-157, 225-242, 298-304
+services/rag/retriever.py                             36     11      6      1    67%   53-67, 72
+services/rag/scrapers/get_urls.py                     33     13     14      1    62%   9-19, 43-51, 55
+services/rag/scrapers/scrape_wsu_courses.py           33      7     12      2    76%   30, 60, 67-73
+services/rag/scrapers/scrape_wsu_dining.py            41      5     16      2    88%   91, 95, 133-135
+services/rag/scrapers/scrape_wsu_dining_hours.py      49      6     18      3    87%   68, 79, 85, 97-99
+services/rag/scrapers/scrape_wsu_faculty.py           51     11     16      2    78%   83, 108-120, 128-133
+services/rag/scrapers/scraper.py                     156      7     64     10    92%   56->59, 61->64, 82->80, 85, 103, 206, 208->211, 249, 252-253, 262
+services/rag/scrapers/sync_wsu_courses.py             85     29     38      4    65%   19-25, 60-111, 151, 171, 192, 197, 238-239
+services/rag/scrapers/sync_wsu_dining.py              78     53     28      1    36%   30, 46-89, 103-230
+services/rag/scrapers/sync_wsu_faculty.py             95     34     38      5    63%   56-127, 133, 163, 229, 231->234, 243
+services/rate_limit.py                                88      5     16      2    93%   25, 49, 100-101, 147
+services/recommendation_service.py                    14      0      4      0   100%
+services/recommender_config.py                         7      0      0      0   100%
+services/review_filters.py                           119      4     22      3    95%   173, 217, 258, 266
+services/review_models.py                             40      1      0      0    98%   63
+services/reviews.py                                  175    135     56      0    17%   68-71, 75-78, 83-91, 95, 99-107, 111-113, 117-118, 149-157, 161-177, 181-187, 191, 222, 233, 238-254, 258-269, 287-302, 306-330, 339, 350, 360-365, 369-388, 392-399, 403-404, 434-451, 459-465, 469-491, 495-517
+services/rmp.py                                      103     47     28      5    51%   46, 48, 53-54, 56, 63, 80, 101-109, 113-124, 128-134, 139-152
+services/username_policy.py                           68      0     14      0   100%
+services/verification_service.py                     387    150    144     14    59%   113-127, 174, 197, 225, 249, 252, 278, 285-293, 299-302, 319-327, 425-432, 449-453, 462-466, 473, 482-485, 525, 531, 656, 675->678, 732-794, 810-854, 858-869, 934, 968-1055, 1170, 1188-1193, 1197-1207, 1218-1231, 1238-1336, 1346-1357
+----------------------------------------------------------------------------------------------
+TOTAL                                               4102   1267   1178    145    67%
+Coverage XML written to file /evidence/coverage-corrected.xml
+Required test coverage of 60% reached. Total coverage: 66.63%
+529 passed, 37 subtests passed in 28.33s

@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-12",
+  "timezone": "America/Chicago",
+  "base_commit": "26eb6b8d2c89cbb7d5672bcfcc101289851a469f",
+  "source_changes": [
+    "frontend/package.json",
+    "frontend/package-lock.json"
+  ],
+  "frontend_commands": [
+    "npm ci",
+    "npm test",
+    "npm run lint",
+    "npm run format:check",
+    "npm run build",
+    "npm audit --audit-level=low --json"
+  ],
+  "backend_command": "FRONTEND_ORIGIN=http://localhost:5173 python -m pytest -q --cov=main --cov=database --cov=models --cov=auth --cov=auth_models --cov=routers --cov=services --cov-report=term-missing --cov-report=xml --cov-fail-under=60 --junitxml=backend-junit.xml",
+  "browser_command": "npx playwright test -c /private/tmp/campus-validation-20261212/playwright.config.mjs --reporter=list --max-failures=8",
+  "environment": "Isolated worktree, backend container and synthetic database campus_validation_20261212; frontend localhost:5174 and backend localhost:8001; APP_ENV=test, RAG_ENABLED=false, COOKIE_SECURE=false for local HTTP; production unchanged. Backend pytest uses 5173 origin to match its WebSocket fixtures.",
+  "node": "v24.14.0",
+  "npm": "11.9.0"
+}

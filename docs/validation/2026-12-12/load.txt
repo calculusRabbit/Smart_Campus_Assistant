@@ -1,0 +1,26 @@
+Load test on Sat Dec 12 10:39:32 CST 2026
+address: http://127.0.0.1:8001, 500 requests for every row
+this was run on one laptop with docker, not on a real server
+
+page          users   req/sec   avg ms   p95 ms   max ms  errors
+/health           1    633.07    1.580        2       98       0
+/health          10   1395.07    7.168       14       25       0
+/health          50   1333.64   37.491       73       77       0
+/health         100   1459.87   68.499       87       92       0
+/ready            1    142.13    7.036        9       35       0
+/ready           10    378.05   26.452       38       64       0
+/ready           50    301.03  166.095      222      253       0
+/ready          100    326.57  306.216      369      430       0
+/events           1    118.80    8.418       11       21       0
+/events          10    283.37   35.290       63       87       0
+/events          50    310.99  160.779      214      259       0
+/events         100    293.69  340.494      445      476       0
+/courses          1     78.97   12.663       17       50       0
+/courses         10     59.60  167.787      415      516       0
+/courses         50     32.51 1537.758     3080     4157       0
+/courses        100     62.81 1592.190     2770     2970       0
+/professors       1    122.80    8.144       11       35       0
+/professors      10    358.83   27.868       38       52       0
+/professors      50    285.53  175.111      271      312       0
+/professors     100    213.69  467.958      589      651       0
+
